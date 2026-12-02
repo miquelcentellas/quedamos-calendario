@@ -103,7 +103,7 @@ export const CreatePlanSheet: React.FC<CreatePlanSheetProps> = ({
                 onClick={() => handleSelectType(key)}
                 className={`rounded-2xl border p-3 text-left transition-all ${
                   active
-                    ? 'border-[#C85014] bg-[#FFF0E3]/60 shadow-sm'
+                    ? 'border-[#154734] bg-[#E3F5EC]/60 shadow-sm'
                     : 'border-[#E6DFD3] bg-[#FAF8F4]'
                 }`}
               >
@@ -134,7 +134,7 @@ export const CreatePlanSheet: React.FC<CreatePlanSheetProps> = ({
                     ? 'Ej: Cumple de Alex'
                     : 'Ej: Cañas después del curro'
               }
-              className="w-full rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] px-3.5 py-2.5 text-sm text-[#1A211D] outline-none focus:border-[#C85014]"
+              className="w-full rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] px-3.5 py-2.5 text-sm text-[#1A211D] outline-none focus:border-[#154734]"
             />
           </div>
 
@@ -145,7 +145,7 @@ export const CreatePlanSheet: React.FC<CreatePlanSheetProps> = ({
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="w-full rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] px-3 py-2 text-xs font-medium text-[#1A211D] outline-none focus:border-[#C85014]"
+                className="w-full rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] px-3 py-2 text-xs font-medium text-[#1A211D] outline-none focus:border-[#154734]"
               />
             </div>
             <div>
@@ -155,7 +155,7 @@ export const CreatePlanSheet: React.FC<CreatePlanSheetProps> = ({
                 value={endDate}
                 min={startDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="w-full rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] px-3 py-2 text-xs font-medium text-[#1A211D] outline-none focus:border-[#C85014]"
+                className="w-full rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] px-3 py-2 text-xs font-medium text-[#1A211D] outline-none focus:border-[#154734]"
               />
             </div>
           </div>
@@ -168,7 +168,7 @@ export const CreatePlanSheet: React.FC<CreatePlanSheetProps> = ({
               <select
                 value={defaultSlot}
                 onChange={(e) => setDefaultSlot(e.target.value as TimeSlot)}
-                className="w-full rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] px-3 py-2.5 text-xs font-medium text-[#1A211D] outline-none focus:border-[#C85014]"
+                className="w-full rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] px-3 py-2.5 text-xs font-medium text-[#1A211D] outline-none focus:border-[#154734]"
               >
                 {(Object.keys(TIME_SLOT_LABELS) as TimeSlot[]).map((slot) => (
                   <option key={slot} value={slot}>
@@ -188,7 +188,7 @@ export const CreatePlanSheet: React.FC<CreatePlanSheetProps> = ({
                 value={targetPeople}
                 onChange={(e) => setTargetPeople(e.target.value)}
                 placeholder="Sin mínimo"
-                className="w-full rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] px-3 py-2 text-xs font-medium text-[#1A211D] outline-none focus:border-[#C85014]"
+                className="w-full rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] px-3 py-2 text-xs font-medium text-[#1A211D] outline-none focus:border-[#154734]"
               />
             </div>
           </div>
@@ -202,7 +202,7 @@ export const CreatePlanSheet: React.FC<CreatePlanSheetProps> = ({
               value={location}
               onChange={(e) => setLocation(e.target.value)}
               placeholder="Ej: Club Pádel Norte, Casa de Marta..."
-              className="w-full rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] px-3.5 py-2.5 text-sm text-[#1A211D] outline-none focus:border-[#C85014]"
+              className="w-full rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] px-3.5 py-2.5 text-sm text-[#1A211D] outline-none focus:border-[#154734]"
             />
           </div>
 
@@ -215,7 +215,7 @@ export const CreatePlanSheet: React.FC<CreatePlanSheetProps> = ({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Detalles rápidos para el grupo..."
-              className="w-full resize-none rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] px-3.5 py-2 text-sm text-[#1A211D] outline-none focus:border-[#C85014]"
+              className="w-full resize-none rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] px-3.5 py-2 text-sm text-[#1A211D] outline-none focus:border-[#154734]"
             />
           </div>
         </div>
@@ -223,7 +223,7 @@ export const CreatePlanSheet: React.FC<CreatePlanSheetProps> = ({
         <button
           id="submit-create-plan-btn"
           type="submit"
-          className="w-full rounded-2xl bg-[#C85014] py-3.5 text-sm font-semibold text-white shadow-sm hover:bg-[#A63E0C]"
+          className="w-full rounded-2xl bg-[#154734] py-3.5 text-sm font-semibold text-white shadow-sm hover:bg-[#0F3627]"
         >
           {isEditing ? 'Guardar cambios' : 'Crear plan y obtener enlace'}
         </button>

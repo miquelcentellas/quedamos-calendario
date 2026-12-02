@@ -241,7 +241,7 @@ export function App() {
           </button>
         ) : (
           <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#C85014] text-sm font-extrabold text-[#FAF8F4] shadow-sm">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#154734] text-sm font-extrabold text-[#FAF8F4] shadow-sm">
               Q
             </span>
             <div>
@@ -259,7 +259,7 @@ export function App() {
               id="open-share-btn"
               type="button"
               onClick={() => setShowShare(true)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#C85014] px-3 py-1.5 text-xs font-semibold text-white shadow-sm"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#154734] px-3 py-1.5 text-xs font-semibold text-white shadow-sm"
             >
               <Share2 className="h-3.5 w-3.5" />
               Compartir
@@ -287,7 +287,7 @@ export function App() {
       {/* Main Content */}
       <main className="flex-1 px-4 pt-4">
         {syncError && (
-          <div className="mb-3 rounded-2xl border border-[#F6C6CE] bg-[#FDECEF] px-3.5 py-2.5 text-xs font-medium text-[#9E2232]">
+          <div className="mb-3 rounded-2xl border border-[#F3C9BE] bg-[#FBEAE6] px-3.5 py-2.5 text-xs font-medium text-[#A83B22]">
             {syncError}
           </div>
         )}
@@ -317,7 +317,7 @@ export function App() {
                     type="button"
                     onClick={() => setShowEdit(true)}
                     title="Editar detalles del plan"
-                    className="inline-flex items-center gap-1 rounded-full bg-[#FAF8F4] px-2.5 py-1 text-[11px] font-semibold text-[#C85014] border border-[#E6DFD3] hover:bg-[#FFF0E3]"
+                    className="inline-flex items-center gap-1 rounded-full bg-[#FAF8F4] px-2.5 py-1 text-[11px] font-semibold text-[#154734] border border-[#E6DFD3] hover:bg-[#E3F5EC]"
                   >
                     <Pencil className="h-3 w-3" />
                     Editar
@@ -327,7 +327,7 @@ export function App() {
                     type="button"
                     onClick={() => setShowDeleteConfirm(true)}
                     title="Eliminar plan"
-                    className="flex h-7 w-7 items-center justify-center rounded-full text-[#9AA59F] hover:bg-[#FDECEF] hover:text-[#C93446]"
+                    className="flex h-7 w-7 items-center justify-center rounded-full text-[#9AA59F] hover:bg-[#FBEAE6] hover:text-[#D95F43]"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -344,12 +344,12 @@ export function App() {
               <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-medium text-[#5A665F]">
                 {activePlan.location && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-[#FAF8F4] px-2.5 py-1">
-                    <MapPin className="h-3 w-3 text-[#C85014]" />
+                    <MapPin className="h-3 w-3 text-[#154734]" />
                     {activePlan.location}
                   </span>
                 )}
                 {activePlan.targetPeople && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF0E3] px-2.5 py-1 text-[#C85014]">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#E3F5EC] px-2.5 py-1 text-[#154734]">
                     Meta: {activePlan.targetPeople} personas
                   </span>
                 )}
@@ -362,7 +362,7 @@ export function App() {
                   }}
                   className="inline-flex items-center gap-1 rounded-full border border-[#E6DFD3] bg-[#FAF8F4] px-2.5 py-1 font-semibold text-[#1A211D] hover:bg-[#EFECE5]"
                 >
-                  <Users className="h-3 w-3 text-[#C85014]" />
+                  <Users className="h-3 w-3 text-[#154734]" />
                   {activePlan.participants.length}{' '}
                   {activePlan.participants.length === 1 ? 'participante' : 'participantes'}
                 </button>
@@ -397,7 +397,7 @@ export function App() {
             type="button"
             onClick={() => setShowCreate(true)}
             aria-label="Crear nuevo plan"
-            className="pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#C85014] text-white shadow-[0_10px_25px_rgba(200,80,20,0.35)] hover:bg-[#A63E0C] active:scale-95 transition-transform"
+            className="pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#154734] text-white shadow-[0_10px_25px_rgba(21,71,52,0.35)] hover:bg-[#0F3627] active:scale-95 transition-transform"
           >
             <Plus className="h-6 w-6" />
           </button>
@@ -429,7 +429,7 @@ export function App() {
           >
             <div className="mx-auto h-1 w-10 rounded-full bg-[#E0D9CD]" />
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#C93446]">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#D95F43]">
                 Confirmar eliminación
               </p>
               <h3 className="mt-1 font-display text-lg font-bold text-[#1A211D]">
@@ -451,7 +451,7 @@ export function App() {
                 id="confirm-delete-plan-btn"
                 type="button"
                 onClick={handleDeletePlan}
-                className="flex-1 rounded-2xl bg-[#C93446] py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#A82435]"
+                className="flex-1 rounded-2xl bg-[#D95F43] py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#B84327]"
               >
                 Sí, eliminar
               </button>
@@ -484,7 +484,7 @@ export function App() {
             <div className="mx-auto h-1 w-10 rounded-full bg-[#E0D9CD]" />
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Users className="h-4 w-4 text-[#C85014]" />
+                <Users className="h-4 w-4 text-[#154734]" />
                 <h3 className="font-display text-lg font-bold text-[#1A211D]">
                   Participantes ({activePlan.participants.length})
                 </h3>
@@ -532,7 +532,7 @@ export function App() {
                           <p className="truncate text-sm font-semibold text-[#1A211D]">
                             {member.name}
                             {isMe && (
-                              <span className="ml-1.5 rounded-full bg-[#FFF0E3] px-2 py-0.5 text-[10px] font-bold text-[#C85014]">
+                              <span className="ml-1.5 rounded-full bg-[#E3F5EC] px-2 py-0.5 text-[10px] font-bold text-[#154734]">
                                 Tú
                               </span>
                             )}
@@ -557,7 +557,7 @@ export function App() {
                           <button
                             type="button"
                             onClick={() => handleRemoveParticipant(member.id)}
-                            className="rounded-xl bg-[#C93446] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#A82435]"
+                            className="rounded-xl bg-[#D95F43] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#B84327]"
                           >
                             Sí, quitar
                           </button>
@@ -567,7 +567,7 @@ export function App() {
                           type="button"
                           onClick={() => setConfirmRemoveParticipantId(member.id)}
                           title={`Quitar a ${member.name} del plan`}
-                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#9AA59F] hover:bg-[#FDECEF] hover:text-[#C93446]"
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#9AA59F] hover:bg-[#FBEAE6] hover:text-[#D95F43]"
                         >
                           <UserMinus className="h-4 w-4" />
                         </button>

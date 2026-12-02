@@ -140,7 +140,7 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({
           onClick={() => setMode('heatmap')}
           className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-semibold transition-all ${
             mode === 'heatmap'
-              ? 'bg-white text-[#C85014] shadow-sm'
+              ? 'bg-white text-[#154734] shadow-sm'
               : 'text-[#5A665F] hover:text-[#1A211D]'
           }`}
         >
@@ -153,7 +153,7 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({
           onClick={() => setMode('paint')}
           className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-semibold transition-all ${
             mode === 'paint'
-              ? 'bg-white text-[#C85014] shadow-sm'
+              ? 'bg-white text-[#154734] shadow-sm'
               : 'text-[#5A665F] hover:text-[#1A211D]'
           }`}
         >
@@ -190,8 +190,8 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({
               onClick={() => setBrush('yes')}
               className={`flex items-center justify-center gap-1 rounded-xl py-2 text-xs font-semibold transition-all ${
                 brush === 'yes'
-                  ? 'bg-[#EA6A1F] text-white shadow-sm scale-[1.01]'
-                  : 'bg-[#FFF0E3] text-[#C85014]'
+                  ? 'bg-[#1B8A5A] text-white shadow-sm scale-[1.01]'
+                  : 'bg-[#E3F5EC] text-[#154734]'
               }`}
             >
               <Check className="h-3.5 w-3.5" />
@@ -216,8 +216,8 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({
               onClick={() => setBrush('no')}
               className={`flex items-center justify-center gap-1 rounded-xl py-2 text-xs font-semibold transition-all ${
                 brush === 'no'
-                  ? 'bg-[#C93446] text-white shadow-sm scale-[1.01]'
-                  : 'bg-[#FDECEF] text-[#9E2232]'
+                  ? 'bg-[#D95F43] text-white shadow-sm scale-[1.01]'
+                  : 'bg-[#FBEAE6] text-[#A83B22]'
               }`}
             >
               <X className="h-3.5 w-3.5" />
@@ -249,15 +249,15 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({
               Quizá
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#FDE0C6]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#D9EFE4]" />
               Pocos
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#F5914D]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#52B788]" />
               Casi todos
             </span>
-            <span className="inline-flex items-center gap-1 text-[#C85014]">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#C85014]" />
+            <span className="inline-flex items-center gap-1 text-[#154734]">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#154734]" />
               ¡Completo!
             </span>
           </div>
@@ -319,11 +319,11 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({
               cellStyle = 'bg-transparent text-[#C7C2B8]'
             } else if (mode === 'paint') {
               if (myVote?.status === 'yes') {
-                cellStyle = 'bg-[#EA6A1F] text-white shadow-sm'
+                cellStyle = 'bg-[#1B8A5A] text-white shadow-sm'
               } else if (myVote?.status === 'maybe') {
                 cellStyle = 'bg-[#D99326] text-white shadow-sm'
               } else if (myVote?.status === 'no') {
-                cellStyle = 'bg-[#FDECEF] text-[#A82435] line-through decoration-[#C93446]/70'
+                cellStyle = 'bg-[#FBEAE6] text-[#B84327] line-through decoration-[#D95F43]/70'
               }
             } else {
               // Heatmap intensity
@@ -333,13 +333,13 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({
               } else if (summary.yes.length === 0) {
                 cellStyle = 'bg-[#FAF8F4] text-[#7B8780]'
               } else if (summary.meetsTarget && plan.targetPeople) {
-                cellStyle = 'bg-[#C85014] text-white shadow-sm'
+                cellStyle = 'bg-[#154734] text-white shadow-sm'
               } else if (ratio >= 0.75) {
-                cellStyle = 'bg-[#EA6A1F] text-white'
+                cellStyle = 'bg-[#1B8A5A] text-white'
               } else if (ratio >= 0.4) {
-                cellStyle = 'bg-[#FBB784] text-[#9A3709]'
+                cellStyle = 'bg-[#8BD3B2] text-[#103828]'
               } else {
-                cellStyle = 'bg-[#FDE0C6] text-[#C85014]'
+                cellStyle = 'bg-[#D9EFE4] text-[#154734]'
               }
             }
 
@@ -352,7 +352,7 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({
                 onPointerDown={() => handlePointerDown(dateISO, inRange)}
                 className={`relative flex h-12 flex-col items-center justify-center rounded-2xl text-xs font-semibold transition-transform active:scale-95 ${cellStyle} ${
                   !inMonth && inRange ? 'opacity-70' : ''
-                } ${isConfirmed ? 'ring-2 ring-[#C93446] ring-offset-1' : ''} ${
+                } ${isConfirmed ? 'ring-2 ring-[#D95F43] ring-offset-1' : ''} ${
                   isToday && inRange ? 'font-extrabold' : ''
                 }`}
               >
@@ -378,7 +378,7 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({
                           className={`text-[9px] font-bold leading-none ${
                             myVote?.status === 'yes' || myVote?.status === 'maybe'
                               ? 'text-white/85'
-                              : 'text-[#C85014]'
+                              : 'text-[#154734]'
                           }`}
                         >
                           {summary.yes.length}✓
@@ -391,7 +391,7 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({
                 {isConfirmed && (
                   <span
                     title="Fecha fijada"
-                    className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#C93446] text-[9px] text-white shadow-sm"
+                    className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#D95F43] text-[9px] text-white shadow-sm"
                   >
                     ★
                   </span>
@@ -415,7 +415,7 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({
             <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#E0D9CD]" />
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#C85014]">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#154734]">
                   Detalle del día
                 </p>
                 <h3 className="font-display text-lg font-bold text-[#1A211D]">
@@ -432,7 +432,7 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({
             </div>
 
             {plan.targetPeople && inspectedSummary.meetsTarget && (
-              <div className="mt-3 flex items-center gap-2 rounded-2xl bg-[#FFF0E3] px-3.5 py-2.5 text-xs font-semibold text-[#C85014]">
+              <div className="mt-3 flex items-center gap-2 rounded-2xl bg-[#E3F5EC] px-3.5 py-2.5 text-xs font-semibold text-[#154734]">
                 <Sparkles className="h-4 w-4 shrink-0" />
                 ¡Objetivo alcanzado! ({inspectedSummary.yes.length}/{plan.targetPeople} personas disponibles)
               </div>
@@ -440,7 +440,7 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({
 
             <div className="mt-4 space-y-3 text-sm">
               <div>
-                <p className="mb-1.5 text-xs font-semibold text-[#EA6A1F]">
+                <p className="mb-1.5 text-xs font-semibold text-[#1B8A5A]">
                   Pueden ({inspectedSummary.yes.length})
                 </p>
                 <div className="flex flex-wrap gap-1.5">
@@ -448,7 +448,7 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({
                     inspectedSummary.yes.map((p) => (
                       <span
                         key={p.id}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF0E3] px-2.5 py-1 text-xs font-medium text-[#C85014]"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#E3F5EC] px-2.5 py-1 text-xs font-medium text-[#154734]"
                       >
                         <span
                           className="h-2 w-2 rounded-full"
@@ -483,14 +483,14 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({
 
               {inspectedSummary.no.length > 0 && (
                 <div>
-                  <p className="mb-1.5 text-xs font-semibold text-[#A82435]">
+                  <p className="mb-1.5 text-xs font-semibold text-[#B84327]">
                     No pueden ({inspectedSummary.no.length})
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     {inspectedSummary.no.map((p) => (
                       <span
                         key={p.id}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-[#FDECEF] px-2.5 py-1 text-xs font-medium text-[#9E2232]"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#FBEAE6] px-2.5 py-1 text-xs font-medium text-[#A83B22]"
                       >
                         {p.name}
                       </span>
@@ -507,7 +507,7 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({
                   onSelectDateToConfirm(inspectedDay)
                   setInspectedDay(null)
                 }}
-                className="flex-1 rounded-2xl bg-[#C85014] py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#A63E0C]"
+                className="flex-1 rounded-2xl bg-[#154734] py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#0F3627]"
               >
                 Fijar esta fecha
               </button>

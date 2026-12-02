@@ -37,7 +37,7 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
     return existingNames.find((n) => normalizeName(n) === target) || null
   }, [existingNames, isValid, trimmed])
 
-  const previewColor = trimmed ? pickColorForName(trimmed) : '#C85014'
+  const previewColor = trimmed ? pickColorForName(trimmed) : '#154734'
   const previewInitials = trimmed ? getInitials(trimmed) : 'Q'
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -65,12 +65,12 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
           </div>
 
           {planTitle ? (
-            <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#FFF0E3] px-3 py-1 text-[11px] font-semibold text-[#C85014]">
+            <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#E3F5EC] px-3 py-1 text-[11px] font-semibold text-[#154734]">
               <Sparkles className="h-3 w-3" />
               Invitación a «{planTitle}»
             </div>
           ) : (
-            <span className="mt-3 inline-flex items-center rounded-full bg-[#FFF0E3] px-3 py-1 text-[11px] font-semibold text-[#C85014]">
+            <span className="mt-3 inline-flex items-center rounded-full bg-[#E3F5EC] px-3 py-1 text-[11px] font-semibold text-[#154734]">
               Quedamos · Calendario 2.0
             </span>
           )}
@@ -101,11 +101,11 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
                 if (!touched) setTouched(true)
               }}
               placeholder="Ej: Miquel, Lucía, Carlos..."
-              className="w-full rounded-2xl border border-[#DDD5C7] bg-white px-4 py-3.5 text-base font-semibold text-[#1A211D] placeholder:font-normal placeholder:text-[#9AA59F] outline-none focus:border-[#C85014] focus:ring-2 focus:ring-[#C85014]/15"
+              className="w-full rounded-2xl border border-[#DDD5C7] bg-white px-4 py-3.5 text-base font-semibold text-[#1A211D] placeholder:font-normal placeholder:text-[#9AA59F] outline-none focus:border-[#154734] focus:ring-2 focus:ring-[#154734]/15"
             />
 
             {touched && !isValid && (
-              <p className="mt-1.5 text-[11px] font-medium text-[#C93446]">
+              <p className="mt-1.5 text-[11px] font-medium text-[#D95F43]">
                 Escribe un nombre real o apodo (mínimo 2 letras, distinto de «Tú»).
               </p>
             )}
@@ -124,7 +124,7 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
             id="welcome-name-submit"
             type="submit"
             disabled={!isValid}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#C85014] py-3.5 text-sm font-bold text-white shadow-sm transition-all hover:bg-[#A63E0C] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#154734] py-3.5 text-sm font-bold text-white shadow-sm transition-all hover:bg-[#0F3627] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45"
           >
             {planTitle ? 'Entrar al plan' : 'Empezar'}
             <ArrowRight className="h-4 w-4" />

@@ -71,7 +71,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         <div className="mx-auto h-1 w-10 rounded-full bg-[#E0D9CD]" />
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <User className="h-4 w-4 text-[#C85014]" />
+            <User className="h-4 w-4 text-[#154734]" />
             <h3 className="font-display text-lg font-bold text-[#1A211D]">Tu perfil y ajustes</h3>
           </div>
           <button
@@ -94,19 +94,19 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Ej: Alex"
-              className="flex-1 rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] px-3.5 py-2.5 text-sm font-medium text-[#1A211D] outline-none focus:border-[#C85014]"
+              className="flex-1 rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] px-3.5 py-2.5 text-sm font-medium text-[#1A211D] outline-none focus:border-[#154734]"
             />
             <button
               type="submit"
               disabled={!nameIsValid || saving}
-              className="inline-flex items-center gap-1 rounded-xl bg-[#C85014] px-4 py-2.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex items-center gap-1 rounded-xl bg-[#154734] px-4 py-2.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-45"
             >
               <Check className="h-3.5 w-3.5" />
               {saving ? 'Guardando...' : 'Guardar'}
             </button>
           </div>
           {saveError && (
-            <p className="text-[11px] font-medium text-[#C93446]">{saveError}</p>
+            <p className="text-[11px] font-medium text-[#D95F43]">{saveError}</p>
           )}
         </form>
 
@@ -129,7 +129,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     }}
                     className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all ${
                       active
-                        ? 'bg-[#C85014] text-white'
+                        ? 'bg-[#154734] text-white'
                         : 'bg-[#FAF8F4] text-[#1A211D] border border-[#E6DFD3]'
                     }`}
                   >
@@ -145,7 +145,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         {/* Notifications */}
         <div className="flex items-center justify-between rounded-2xl border border-[#E6DFD3] bg-[#FAF8F4] p-3.5">
           <div className="flex items-center gap-2.5">
-            <Bell className="h-4 w-4 text-[#C85014]" />
+            <Bell className="h-4 w-4 text-[#154734]" />
             <div>
               <p className="text-xs font-bold text-[#1A211D]">Notificaciones push</p>
               <p className="text-[11px] text-[#5A665F]">
@@ -161,7 +161,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             <button
               type="button"
               onClick={handleRequestNotifications}
-              className="rounded-xl bg-white px-3 py-1.5 text-xs font-semibold text-[#C85014] border border-[#F3D7C1]"
+              className="rounded-xl bg-white px-3 py-1.5 text-xs font-semibold text-[#154734] border border-[#D8E5DE]"
             >
               Activar
             </button>
@@ -174,7 +174,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             <div className="flex items-center gap-2 text-xs font-bold text-[#1A211D]">
               {isFirebaseConfigured ? (
                 <>
-                  <Cloud className="h-4 w-4 text-[#EA6A1F]" />
+                  <Cloud className="h-4 w-4 text-[#1B8A5A]" />
                   Sincronización Firebase activa
                 </>
               ) : (
@@ -197,7 +197,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 onResetDemoPlans()
                 onClose()
               }}
-              className="w-full rounded-xl border border-[#F3D7C1] bg-white py-2 text-xs font-semibold text-[#C85014] hover:bg-[#FFF0E3]/50"
+              className="w-full rounded-xl border border-[#D8E5DE] bg-white py-2 text-xs font-semibold text-[#154734] hover:bg-[#E3F5EC]/50"
             >
               Restaurar planes de ejemplo
             </button>
