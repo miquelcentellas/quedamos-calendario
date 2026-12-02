@@ -52,11 +52,20 @@ export function createParticipant(name: string, id?: string): Participant {
 export function loadCurrentUser(): Participant {
   try {
     const raw = localStorage.getItem(STORAGE_USER_KEY)
-    if (raw) return JSON.parse(raw) as Participant
+    if (raw) {
+      const parsed = JSON.parse(raw) as Participant
+      // Avoid ID collisions between different phones once Firebase sync is active
+      if (isFirebaseConfigured && parsed.id === 'u_me') {
+        const migrated = createParticipant(parsed.name || 'Tú')
+        saveCurrentUser(migrated)
+        return migrated
+      }
+      return parsed
+    }
   } catch {
     // ignore storage errors
   }
-  const fallback = createParticipant('Tú', 'u_me')
+  const fallback = createParticipant('Tú')
   saveCurrentUser(fallback)
   return fallback
 }
@@ -245,30 +254,55 @@ export function resetLocalDemoPlans(currentUser: Participant): Plan[] {
   return seeded
 }
 
+function stripUndefined<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => stripUndefined(item)) as T
+  }
+  if (value !== null && typeof value === 'object') {
+    const cleaned: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(value)) {
+      if (v !== undefined) {
+        cleaned[k] = stripUndefined(v)
+      }
+    }
+    return cleaned as T
+  }
+  return value
+}
+
 export function subscribeToPlans(
   currentUser: Participant,
-  onChange: (plans: Plan[]) => void
+  onChange: (plans: Plan[]) => void,
+  onError?: (error: Error) => void
 ): Unsubscribe {
   const db = getFirebaseDb()
   if (isFirebaseConfigured && db) {
-    return onSnapshot(collection(db, 'plans'), (snapshot) => {
-      const remotePlans = snapshot.docs.map((d) => d.data() as Plan)
-      remotePlans.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      onChange(remotePlans)
-    })
+    return onSnapshot(
+      collection(db, 'plans'),
+      (snapshot) => {
+        const remotePlans = snapshot.docs.map((d) => d.data() as Plan)
+        remotePlans.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        onChange(remotePlans)
+      },
+      (err) => {
+        console.error('[Quedamos] Error al sincronizar con Firestore:', err)
+        onError?.(err)
+      }
+    )
   }
   onChange(loadLocalPlans(currentUser))
   return () => {}
 }
 
 export async function persistPlan(plan: Plan, allPlans: Plan[]): Promise<Plan[]> {
-  const next = allPlans.some((p) => p.id === plan.id)
-    ? allPlans.map((p) => (p.id === plan.id ? plan : p))
-    : [plan, ...allPlans]
+  const cleanPlan = stripUndefined(plan)
+  const next = allPlans.some((p) => p.id === cleanPlan.id)
+    ? allPlans.map((p) => (p.id === cleanPlan.id ? cleanPlan : p))
+    : [cleanPlan, ...allPlans]
 
   const db = getFirebaseDb()
   if (isFirebaseConfigured && db) {
-    await setDoc(doc(db, 'plans', plan.id), plan)
+    await setDoc(doc(db, 'plans', cleanPlan.id), cleanPlan)
   } else {
     saveLocalPlans(next)
   }
