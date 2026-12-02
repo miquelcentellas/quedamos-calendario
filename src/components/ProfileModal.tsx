@@ -2,11 +2,12 @@ import React, { useState } from 'react'
 import { Bell, Check, Cloud, CloudOff, User, X } from 'lucide-react'
 import type { Participant } from '../types/plan'
 import { isFirebaseConfigured } from '../services/firebase'
+import { isValidDisplayName } from '../services/planStore'
 
 interface ProfileModalProps {
   currentUser: Participant
   demoParticipants: Participant[]
-  onUpdateName: (name: string) => void
+  onUpdateName: (name: string) => Promise<void>
   onSwitchUser: (user: Participant) => void
   onResetDemoPlans: () => void
   onClose: () => void
@@ -21,15 +22,27 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   onClose,
 }) => {
   const [name, setName] = useState(currentUser.name)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
   const [notifStatus, setNotifStatus] = useState<string>(
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
   )
 
-  const handleSave = (e: React.FormEvent) => {
+  const nameIsValid = isValidDisplayName(name)
+
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!name.trim()) return
-    onUpdateName(name.trim())
-    onClose()
+    if (!nameIsValid || saving) return
+    setSaving(true)
+    setSaveError(null)
+    try {
+      await onUpdateName(name.trim())
+      onClose()
+    } catch {
+      setSaveError('No se pudo actualizar tu nombre en la nube. Inténtalo de nuevo.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   const handleRequestNotifications = async () => {
@@ -85,12 +98,16 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             />
             <button
               type="submit"
-              className="inline-flex items-center gap-1 rounded-xl bg-[#154734] px-4 py-2.5 text-xs font-semibold text-white"
+              disabled={!nameIsValid || saving}
+              className="inline-flex items-center gap-1 rounded-xl bg-[#154734] px-4 py-2.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-45"
             >
               <Check className="h-3.5 w-3.5" />
-              Guardar
+              {saving ? 'Guardando...' : 'Guardar'}
             </button>
           </div>
+          {saveError && (
+            <p className="text-[11px] font-medium text-[#D95F43]">{saveError}</p>
+          )}
         </form>
 
         {/* Demo user switcher when testing locally */}
