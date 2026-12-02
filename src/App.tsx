@@ -39,19 +39,29 @@ export function App() {
   const [showProfile, setShowProfile] = useState(false)
   const [pendingConfirmDate, setPendingConfirmDate] = useState<string | null>(null)
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
+  const [syncError, setSyncError] = useState<string | null>(null)
 
   // Subscribe to local or Firebase plans
   useEffect(() => {
-    const unsubscribe = subscribeToPlans(currentUser, (loaded) => {
-      setPlans(loaded)
-      // Open plan from URL hash if present (#plan=slug)
-      const hash = window.location.hash
-      if (hash.startsWith('#plan=')) {
-        const slug = hash.replace('#plan=', '')
-        const match = loaded.find((p) => p.slug === slug)
-        if (match) setActivePlanId(match.id)
+    const unsubscribe = subscribeToPlans(
+      currentUser,
+      (loaded) => {
+        setSyncError(null)
+        setPlans(loaded)
+        // Open plan from URL hash if present (#plan=slug)
+        const hash = window.location.hash
+        if (hash.startsWith('#plan=')) {
+          const slug = hash.replace('#plan=', '')
+          const match = loaded.find((p) => p.slug === slug)
+          if (match) setActivePlanId(match.id)
+        }
+      },
+      () => {
+        setSyncError(
+          'No se pudo sincronizar con Firebase. Comprueba tu conexión o las reglas de Firestore.'
+        )
       }
-    })
+    )
     return () => unsubscribe()
   }, [currentUser.id])
 
@@ -271,6 +281,11 @@ export function App() {
 
       {/* Main Content */}
       <main className="flex-1 px-4 pt-4">
+        {syncError && (
+          <div className="mb-3 rounded-2xl border border-[#F3C9BE] bg-[#FBEAE6] px-3.5 py-2.5 text-xs font-medium text-[#A83B22]">
+            {syncError}
+          </div>
+        )}
         {!activePlan ? (
           <PlanList
             plans={plans}

@@ -1,0 +1,39 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Colección principal de planes de Quedamos (acceso sin login por enlace)
+    match /plans/{planId} {
+      allow read: if true;
+
+      allow create, update: if request.resource.data.keys().hasAll([
+          'id',
+          'slug',
+          'title',
+          'type',
+          'dateRange',
+          'participants',
+          'availability',
+          'rsvps',
+          'createdAt',
+          'createdBy'
+        ])
+        && request.resource.data.id is string
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 140
+        && request.resource.data.type in ['padel', 'cumple', 'espontaneo', 'custom']
+        && request.resource.data.participants is list
+        && request.resource.data.participants.size() <= 60
+        && request.resource.data.availability is map
+        && request.resource.data.rsvps is map;
+
+      allow delete: if true;
+    }
+
+    // Bloquear cualquier otra colección no prevista
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

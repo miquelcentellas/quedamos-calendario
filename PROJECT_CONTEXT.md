@@ -25,10 +25,11 @@ Todo el MVP visual y funcional ya está construido y compilando limpiamente (`np
 - `src/components/CreatePlanSheet.tsx`: creación y edición de planes con plantillas.
 - `src/components/ShareSheet.tsx`: copiar enlace, compartir por WhatsApp e instrucciones/botón PWA.
 - `src/components/ProfileModal.tsx`: nombre/apodo, simulador de usuarios en modo local, notificaciones y botón de restaurar demo.
-- `src/services/firebase.ts` y `src/services/planStore.ts`: capa dual que funciona en local (`localStorage`) y se conecta automáticamente a Firestore en cuanto se configuran las variables `VITE_FIREBASE_*` en `.env`.
-- `public/manifest.webmanifest`, `public/sw.js`, `public/app-icon.jpg`: configuración PWA lista.
+- `src/services/firebase.ts` y `src/services/planStore.ts`: capa dual que funciona en local (`localStorage`) y se conecta automáticamente a Firestore (con caché offline persistente, limpieza de campos `undefined` e IDs únicos por dispositivo) en cuanto se configuran las variables `VITE_FIREBASE_*` en `.env`.
+- `public/manifest.webmanifest`, `public/sw.js`, `public/app-icon.jpg`: configuración PWA lista (Service Worker limitado al mismo origen para no interferir con los streams de Firestore).
+- `firebase.json`, `firestore.rules`, `.env.example` y `.github/workflows/firebase-hosting.yml`: despliegue automático HTTPS en Firebase Hosting al hacer push a `main` y reglas de validación para la colección `plans`.
 
 ## 4. Siguientes pasos inmediatos
-1. **Conectar Firebase**: crear proyecto gratuito en Firebase Console (Firestore Database + App Web), guardar las variables `VITE_FIREBASE_*` y verificar sincronización en tiempo real entre dos móviles.
-2. **Despliegue automático HTTPS**: publicar en Firebase Hosting o GitHub Pages/Vercel para que el usuario y sus amigos instalen la PWA desde el enlace y reciban cada actualización automáticamente con `git push`.
+1. **Conectar Firebase**: crear el proyecto gratuito en Firebase Console (Firestore Database + App Web), copiar `.env.example` a `.env` para pruebas locales y pegar las reglas de `firestore.rules` en Firestore.
+2. **Activar el despliegue automático HTTPS**: configurar los secrets `VITE_FIREBASE_*` y `FIREBASE_SERVICE_ACCOUNT` en GitHub → Settings → Secrets and variables → Actions para que cada `git push` a `main` publique automáticamente en `https://<tu-proyecto>.web.app`.
 3. **Siguientes iteraciones**: notificaciones push reales (FCM), grupos recurrentes y mejoras de UX según pruebas reales en móvil.
