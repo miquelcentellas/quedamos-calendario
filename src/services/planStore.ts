@@ -15,8 +15,8 @@ const STORAGE_PLANS_KEY = 'quedamos_plans_v3'
 const STORAGE_USER_KEY = 'quedamos_user_v1'
 
 const AVATAR_COLORS = [
-  '#154734',
-  '#D95F43',
+  '#C85014',
+  '#C93446',
   '#2E6F95',
   '#B87D1E',
   '#6E4C7A',
