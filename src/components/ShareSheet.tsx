@@ -53,7 +53,7 @@ export const ShareSheet: React.FC<ShareSheetProps> = ({
         <div className="mx-auto h-1 w-10 rounded-full bg-[#E0D9CD]" />
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#154734]">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#C85014]">
               Invitar al grupo
             </p>
             <h3 className="font-display text-lg font-bold text-[#1A211D]">{plan.title}</h3>
@@ -74,7 +74,7 @@ export const ShareSheet: React.FC<ShareSheetProps> = ({
             id="copy-link-btn"
             type="button"
             onClick={handleCopy}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#154734] px-3 py-2 text-xs font-semibold text-white"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#C85014] px-3 py-2 text-xs font-semibold text-white"
           >
             {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
             {copied ? 'Copiado' : 'Copiar'}
@@ -86,7 +86,7 @@ export const ShareSheet: React.FC<ShareSheetProps> = ({
           href={whatsappUrl}
           target="_blank"
           rel="noreferrer"
-          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#1F8A5B] py-3.5 text-sm font-semibold text-white shadow-sm hover:bg-[#18724B]"
+          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#EA6A1F] py-3.5 text-sm font-semibold text-white shadow-sm hover:bg-[#C85014]"
         >
           <MessageCircle className="h-4 w-4" />
           Enviar por WhatsApp
@@ -95,7 +95,7 @@ export const ShareSheet: React.FC<ShareSheetProps> = ({
         {/* PWA Installation block */}
         <div className="rounded-2xl border border-[#E6DFD3] bg-[#FAF8F4] p-3.5 space-y-2">
           <div className="flex items-center gap-2 text-xs font-bold text-[#1A211D]">
-            <Smartphone className="h-4 w-4 text-[#154734]" />
+            <Smartphone className="h-4 w-4 text-[#C85014]" />
             Instalar como app en el móvil (PWA)
           </div>
           <p className="text-xs leading-relaxed text-[#5A665F]">
@@ -113,7 +113,7 @@ export const ShareSheet: React.FC<ShareSheetProps> = ({
             <button
               type="button"
               onClick={onInstallPwa}
-              className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#154734] py-2.5 text-xs font-semibold text-white"
+              className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#C85014] py-2.5 text-xs font-semibold text-white"
             >
               <Download className="h-3.5 w-3.5" />
               Instalar ahora en este dispositivo

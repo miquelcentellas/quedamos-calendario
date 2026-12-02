@@ -53,10 +53,10 @@ export const BestDaysPanel: React.FC<BestDaysPanelProps> = ({
     <section className="space-y-3">
       {/* Confirmed Date Banner + RSVP + Export */}
       {plan.confirmedDate && (
-        <div className="rounded-3xl bg-[#154734] p-4 text-white shadow-md">
+        <div className="rounded-3xl bg-[#C85014] p-4 text-white shadow-md">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#D9EFE4]">
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#FDE0C6]">
                 <CalendarCheck2 className="h-3 w-3" />
                 Fecha fijada
               </span>
@@ -97,7 +97,7 @@ export const BestDaysPanel: React.FC<BestDaysPanelProps> = ({
                 onClick={() => onRsvp('going')}
                 className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition-all ${
                   myRsvp === 'going'
-                    ? 'bg-white text-[#154734] shadow-sm'
+                    ? 'bg-white text-[#C85014] shadow-sm'
                     : 'bg-white/15 text-white hover:bg-white/25'
                 }`}
               >
@@ -110,7 +110,7 @@ export const BestDaysPanel: React.FC<BestDaysPanelProps> = ({
                 onClick={() => onRsvp('not_going')}
                 className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition-all ${
                   myRsvp === 'not_going'
-                    ? 'bg-[#D95F43] text-white shadow-sm'
+                    ? 'bg-[#C93446] text-white shadow-sm'
                     : 'bg-white/15 text-white hover:bg-white/25'
                 }`}
               >
@@ -126,7 +126,7 @@ export const BestDaysPanel: React.FC<BestDaysPanelProps> = ({
               id="export-ics-btn"
               type="button"
               onClick={() => downloadICS(plan)}
-              className="flex items-center justify-center gap-1.5 rounded-xl bg-[#FAF8F4] py-2.5 text-xs font-semibold text-[#154734] hover:bg-white"
+              className="flex items-center justify-center gap-1.5 rounded-xl bg-[#FAF8F4] py-2.5 text-xs font-semibold text-[#C85014] hover:bg-white"
             >
               <CalendarPlus className="h-3.5 w-3.5" />
               Apple / .ics
@@ -170,20 +170,20 @@ export const BestDaysPanel: React.FC<BestDaysPanelProps> = ({
                   key={day.dateISO}
                   className={`flex items-center justify-between gap-2 rounded-2xl p-3 transition-colors ${
                     idx === 0
-                      ? 'bg-[#E3F5EC]/70 border border-[#BFE6D3]'
+                      ? 'bg-[#FFF0E3]/70 border border-[#FACCA7]'
                       : 'bg-[#FAF8F4] border border-transparent'
                   }`}
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <span className="font-display text-xs font-bold text-[#154734]">
+                      <span className="font-display text-xs font-bold text-[#C85014]">
                         #{idx + 1}
                       </span>
                       <span className="truncate text-sm font-semibold text-[#1A211D] capitalize">
                         {formatShortDate(day.dateISO)}
                       </span>
                       {day.meetsTarget && plan.targetPeople && (
-                        <span className="inline-flex items-center gap-0.5 rounded-full bg-[#154734] px-2 py-0.5 text-[10px] font-semibold text-white">
+                        <span className="inline-flex items-center gap-0.5 rounded-full bg-[#C85014] px-2 py-0.5 text-[10px] font-semibold text-white">
                           <Sparkles className="h-2.5 w-2.5" />
                           Completo
                         </span>
@@ -201,8 +201,8 @@ export const BestDaysPanel: React.FC<BestDaysPanelProps> = ({
                     onClick={() => setDateToConfirm(day.dateISO)}
                     className={`shrink-0 rounded-xl px-3 py-2 text-xs font-semibold transition-all ${
                       isConfirmed
-                        ? 'bg-[#D95F43] text-white'
-                        : 'bg-white text-[#154734] border border-[#D8E5DE] hover:bg-[#154734] hover:text-white'
+                        ? 'bg-[#C93446] text-white'
+                        : 'bg-white text-[#C85014] border border-[#F3D7C1] hover:bg-[#C85014] hover:text-white'
                     }`}
                   >
                     {isConfirmed ? 'Fijada' : 'Fijar'}
@@ -227,7 +227,7 @@ export const BestDaysPanel: React.FC<BestDaysPanelProps> = ({
           >
             <div className="mx-auto h-1 w-10 rounded-full bg-[#E0D9CD]" />
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#154734]">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#C85014]">
                 Confirmar fecha definitiva
               </p>
               <h3 className="font-display text-lg font-bold capitalize text-[#1A211D]">
@@ -245,7 +245,7 @@ export const BestDaysPanel: React.FC<BestDaysPanelProps> = ({
                   value={confirmTime}
                   onChange={(e) => setConfirmTime(e.target.value)}
                   required
-                  className="w-full rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] px-3.5 py-2.5 text-sm font-medium text-[#1A211D] outline-none focus:border-[#154734]"
+                  className="w-full rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] px-3.5 py-2.5 text-sm font-medium text-[#1A211D] outline-none focus:border-[#C85014]"
                 />
               </div>
 
@@ -258,7 +258,7 @@ export const BestDaysPanel: React.FC<BestDaysPanelProps> = ({
                   value={confirmNote}
                   onChange={(e) => setConfirmNote(e.target.value)}
                   placeholder="Ej: Pista 3 reservada a nombre de Carlos"
-                  className="w-full rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] px-3.5 py-2.5 text-sm text-[#1A211D] outline-none focus:border-[#154734]"
+                  className="w-full rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] px-3.5 py-2.5 text-sm text-[#1A211D] outline-none focus:border-[#C85014]"
                 />
               </div>
             </div>
@@ -273,7 +273,7 @@ export const BestDaysPanel: React.FC<BestDaysPanelProps> = ({
               </button>
               <button
                 type="submit"
-                className="flex-1 rounded-2xl bg-[#154734] py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#0F3627]"
+                className="flex-1 rounded-2xl bg-[#C85014] py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#A63E0C]"
               >
                 Fijar fecha
               </button>

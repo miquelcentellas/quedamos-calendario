@@ -8,14 +8,14 @@
   --ink-primary: #1a211d;
   --ink-secondary: #5a665f;
   --ink-muted: #8a958e;
-  --brand-forest: #154734;
-  --brand-forest-hover: #0f3627;
-  --status-yes: #1b8a5a;
-  --status-yes-soft: #e3f5ec;
+  --brand-forest: #C85014;
+  --brand-forest-hover: #a63e0c;
+  --status-yes: #ea6a1f;
+  --status-yes-soft: #fff0e3;
   --status-maybe: #d99326;
   --status-maybe-soft: #fdf3df;
-  --status-no: #d95f43;
-  --status-no-soft: #fbeae6;
+  --status-no: #c93446;
+  --status-no-soft: #fdecef;
 }
 
 * {
@@ -57,7 +57,7 @@ h3,
     background-color: #ece7dd;
   }
   .app-shell {
-    box-shadow: 0 24px 60px rgba(21, 71, 52, 0.12), 0 0 0 1px rgba(26, 33, 29, 0.06);
+    box-shadow: 0 24px 60px rgba(200, 80, 20, 0.12), 0 0 0 1px rgba(26, 33, 29, 0.06);
   }
 }
 

@@ -76,8 +76,8 @@ export const PLAN_TYPE_META: Record<
     defaultTarget: 4,
     defaultSlot: 'evening',
     defaultDaysAhead: 14,
-    badgeBg: 'bg-[#E3F5EC]',
-    badgeText: 'text-[#154734]',
+    badgeBg: 'bg-[#FFF0E3]',
+    badgeText: 'text-[#C85014]',
   },
   cumple: {
     label: 'Cumpleaños',
@@ -96,8 +96,8 @@ export const PLAN_TYPE_META: Record<
     defaultTarget: 2,
     defaultSlot: 'afternoon',
     defaultDaysAhead: 6,
-    badgeBg: 'bg-[#FBEAE6]',
-    badgeText: 'text-[#A83B22]',
+    badgeBg: 'bg-[#FDECEF]',
+    badgeText: 'text-[#9E2232]',
   },
   custom: {
     label: 'Plan libre',
