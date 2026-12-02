@@ -49,6 +49,20 @@ export function createParticipant(name: string, id?: string): Participant {
   }
 }
 
+export function isValidDisplayName(rawName: string): boolean {
+  const clean = rawName.trim()
+  if (clean.length < 2) return false
+  const normalized = clean
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+  return normalized !== 'tu'
+}
+
+export function needsUserOnboarding(user: Participant): boolean {
+  return !isValidDisplayName(user.name)
+}
+
 export function loadCurrentUser(): Participant {
   try {
     const raw = localStorage.getItem(STORAGE_USER_KEY)

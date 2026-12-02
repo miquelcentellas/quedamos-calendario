@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { Bell, Check, Cloud, CloudOff, User, X } from 'lucide-react'
 import type { Participant } from '../types/plan'
 import { isFirebaseConfigured } from '../services/firebase'
+import { isValidDisplayName } from '../services/planStore'
 
 interface ProfileModalProps {
   currentUser: Participant
@@ -25,9 +26,11 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
   )
 
+  const nameIsValid = isValidDisplayName(name)
+
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!name.trim()) return
+    if (!nameIsValid) return
     onUpdateName(name.trim())
     onClose()
   }
@@ -85,7 +88,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             />
             <button
               type="submit"
-              className="inline-flex items-center gap-1 rounded-xl bg-[#154734] px-4 py-2.5 text-xs font-semibold text-white"
+              disabled={!nameIsValid}
+              className="inline-flex items-center gap-1 rounded-xl bg-[#154734] px-4 py-2.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-45"
             >
               <Check className="h-3.5 w-3.5" />
               Guardar

@@ -6,6 +6,7 @@ import {
   createNewPlanObject,
   getInitials,
   loadCurrentUser,
+  needsUserOnboarding,
   persistPlan,
   pickColorForName,
   removePlan,
@@ -22,6 +23,7 @@ import { BestDaysPanel } from './components/BestDaysPanel'
 import { CreatePlanSheet, type PlanFormValues } from './components/CreatePlanSheet'
 import { ShareSheet } from './components/ShareSheet'
 import { ProfileModal } from './components/ProfileModal'
+import { WelcomeNameModal } from './components/WelcomeNameModal'
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>
@@ -451,7 +453,7 @@ export function App() {
         />
       )}
 
-      {showProfile && (
+      {showProfile && !needsUserOnboarding(currentUser) && (
         <ProfileModal
           currentUser={currentUser}
           demoParticipants={allKnownParticipants}
@@ -459,6 +461,20 @@ export function App() {
           onSwitchUser={handleSwitchUser}
           onResetDemoPlans={handleResetDemoPlans}
           onClose={() => setShowProfile(false)}
+        />
+      )}
+
+      {needsUserOnboarding(currentUser) && (
+        <WelcomeNameModal
+          planTitle={activePlan?.title}
+          existingNames={
+            activePlan
+              ? activePlan.participants
+                  .filter((p) => p.id !== currentUser.id)
+                  .map((p) => p.name)
+              : []
+          }
+          onConfirmName={handleUpdateName}
         />
       )}
     </div>
