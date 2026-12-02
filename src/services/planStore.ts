@@ -510,3 +510,18 @@ export function updatePlanRsvp(plan: Plan, user: Participant, response: 'going' 
     },
   }
 }
+
+export function removeParticipantFromPlan(plan: Plan, participantId: string): Plan {
+  const nextAvailability = { ...plan.availability }
+  delete nextAvailability[participantId]
+
+  const nextRsvps = { ...plan.rsvps }
+  delete nextRsvps[participantId]
+
+  return {
+    ...plan,
+    participants: plan.participants.filter((p) => p.id !== participantId),
+    availability: nextAvailability,
+    rsvps: nextRsvps,
+  }
+}

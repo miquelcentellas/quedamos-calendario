@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, MapPin, Pencil, Plus, Share2, Trash2 } from 'lucide-react'
+import { ArrowLeft, MapPin, Pencil, Plus, Share2, Trash2, UserMinus, Users, X } from 'lucide-react'
 import type { AvailabilityStatus, ConfirmedDate, Participant, Plan, TimeSlot } from './types/plan'
 import { PLAN_TYPE_META } from './types/plan'
 import {
@@ -9,6 +9,7 @@ import {
   needsUserOnboarding,
   persistPlan,
   pickColorForName,
+  removeParticipantFromPlan,
   removePlan,
   resetLocalDemoPlans,
   saveCurrentUser,
@@ -40,6 +41,8 @@ export function App() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [showShare, setShowShare] = useState(false)
   const [showProfile, setShowProfile] = useState(false)
+  const [showParticipants, setShowParticipants] = useState(false)
+  const [confirmRemoveParticipantId, setConfirmRemoveParticipantId] = useState<string | null>(null)
   const [pendingConfirmDate, setPendingConfirmDate] = useState<string | null>(null)
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   const [syncError, setSyncError] = useState<string | null>(null)
@@ -99,6 +102,8 @@ export function App() {
     setActivePlanId(null)
     setShowDeleteConfirm(false)
     setShowEdit(false)
+    setShowParticipants(false)
+    setConfirmRemoveParticipantId(null)
     try {
       window.history.replaceState(null, '', window.location.pathname)
     } catch {
@@ -166,6 +171,14 @@ export function App() {
     setPlans(next)
     setShowDeleteConfirm(false)
     handleBackHome()
+  }
+
+  const handleRemoveParticipant = async (participantId: string) => {
+    if (!activePlan) return
+    const updated = removeParticipantFromPlan(activePlan, participantId)
+    const next = await persistPlan(updated, plans)
+    setPlans(next)
+    setConfirmRemoveParticipantId(null)
   }
 
   const handleResetDemoPlans = () => {
@@ -340,6 +353,19 @@ export function App() {
                     Meta: {activePlan.targetPeople} personas
                   </span>
                 )}
+                <button
+                  id="manage-participants-btn"
+                  type="button"
+                  onClick={() => {
+                    setConfirmRemoveParticipantId(null)
+                    setShowParticipants(true)
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-[#E6DFD3] bg-[#FAF8F4] px-2.5 py-1 font-semibold text-[#1A211D] hover:bg-[#EFECE5]"
+                >
+                  <Users className="h-3 w-3 text-[#154734]" />
+                  {activePlan.participants.length}{' '}
+                  {activePlan.participants.length === 1 ? 'participante' : 'participantes'}
+                </button>
               </div>
             </div>
 
@@ -441,6 +467,118 @@ export function App() {
           onInstallPwa={handleInstallPwa}
           onClose={() => setShowShare(false)}
         />
+      )}
+
+      {showParticipants && activePlan && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/35 backdrop-blur-[2px] animate-fade-in"
+          onClick={() => {
+            setShowParticipants(false)
+            setConfirmRemoveParticipantId(null)
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[460px] max-h-[80vh] overflow-y-auto rounded-t-3xl bg-white p-5 pb-7 shadow-2xl animate-sheet-up space-y-4"
+          >
+            <div className="mx-auto h-1 w-10 rounded-full bg-[#E0D9CD]" />
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Users className="h-4 w-4 text-[#154734]" />
+                <h3 className="font-display text-lg font-bold text-[#1A211D]">
+                  Participantes ({activePlan.participants.length})
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowParticipants(false)
+                  setConfirmRemoveParticipantId(null)
+                }}
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-[#FAF8F4] text-[#5A665F]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <p className="text-xs text-[#5A665F]">
+              Puedes quitar entradas duplicadas o antiguos nombres sin configurar (por ejemplo, «Tú») junto con sus votos.
+            </p>
+
+            {activePlan.participants.length === 0 ? (
+              <p className="rounded-2xl bg-[#FAF8F4] p-3 text-xs text-[#6B7670]">
+                Todavía no hay participantes en este plan.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {activePlan.participants.map((member) => {
+                  const voteCount = Object.keys(activePlan.availability[member.id] || {}).length
+                  const isMe = member.id === currentUser.id
+                  const isConfirming = confirmRemoveParticipantId === member.id
+
+                  return (
+                    <div
+                      key={member.id}
+                      className="flex items-center justify-between gap-2 rounded-2xl border border-[#EAE5DC] bg-[#FAF8F4] px-3 py-2.5"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
+                          style={{ backgroundColor: member.color }}
+                        >
+                          {member.initials}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-[#1A211D]">
+                            {member.name}
+                            {isMe && (
+                              <span className="ml-1.5 rounded-full bg-[#E3F5EC] px-2 py-0.5 text-[10px] font-bold text-[#154734]">
+                                Tú
+                              </span>
+                            )}
+                          </p>
+                          <p className="text-[11px] text-[#7B8780]">
+                            {voteCount === 0
+                              ? 'Sin días marcados'
+                              : `${voteCount} ${voteCount === 1 ? 'día marcado' : 'días marcados'}`}
+                          </p>
+                        </div>
+                      </div>
+
+                      {isConfirming ? (
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setConfirmRemoveParticipantId(null)}
+                            className="rounded-xl bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#5A665F] border border-[#E6DFD3]"
+                          >
+                            Cancelar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveParticipant(member.id)}
+                            className="rounded-xl bg-[#D95F43] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#B84327]"
+                          >
+                            Sí, quitar
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmRemoveParticipantId(member.id)}
+                          title={`Quitar a ${member.name} del plan`}
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#9AA59F] hover:bg-[#FBEAE6] hover:text-[#D95F43]"
+                        >
+                          <UserMinus className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        </div>
       )}
 
       {showProfile && !needsUserOnboarding(currentUser) && (
