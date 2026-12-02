@@ -14,6 +14,7 @@ import {
   saveCurrentUser,
   setPlanConfirmedDate,
   subscribeToPlans,
+  syncParticipantProfile,
   updateParticipantVote,
   updatePlanRsvp,
 } from './services/planStore'
@@ -174,28 +175,17 @@ export function App() {
   }
 
   const handleUpdateName = async (newName: string) => {
+    const cleanName = newName.trim()
     const updatedUser: Participant = {
       ...currentUser,
-      name: newName,
-      initials: getInitials(newName),
-      color: pickColorForName(newName),
+      name: cleanName,
+      initials: getInitials(cleanName),
+      color: pickColorForName(cleanName),
     }
     saveCurrentUser(updatedUser)
     setCurrentUser(updatedUser)
 
-    const updatedPlans = await Promise.all(
-      plans.map(async (p) => {
-        if (!p.participants.some((part) => part.id === updatedUser.id)) return p
-        const nextPlan: Plan = {
-          ...p,
-          participants: p.participants.map((part) =>
-            part.id === updatedUser.id ? updatedUser : part
-          ),
-        }
-        await persistPlan(nextPlan, plans)
-        return nextPlan
-      })
-    )
+    const updatedPlans = await syncParticipantProfile(updatedUser, plans)
     setPlans(updatedPlans)
   }
 

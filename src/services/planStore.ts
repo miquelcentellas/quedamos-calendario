@@ -2,6 +2,7 @@ import {
   collection,
   doc,
   onSnapshot,
+  runTransaction,
   setDoc,
   deleteDoc,
   type Unsubscribe,
@@ -378,6 +379,69 @@ export function createNewPlanObject(params: {
   }
 }
 
+export async function syncParticipantProfile(
+  updatedUser: Participant,
+  allPlans: Plan[]
+): Promise<Plan[]> {
+  const cleanUser = stripUndefined(updatedUser)
+  const affectedPlanIds = new Set<string>()
+
+  const nextPlans = allPlans.map((plan) => {
+    const isInParticipants = plan.participants.some((p) => p.id === cleanUser.id)
+    const hasActivity =
+      Boolean(plan.availability[cleanUser.id]) ||
+      Boolean(plan.rsvps[cleanUser.id]) ||
+      plan.createdBy === cleanUser.id
+
+    if (!isInParticipants && !hasActivity) return plan
+
+    affectedPlanIds.add(plan.id)
+    const participants = isInParticipants
+      ? plan.participants.map((p) =>
+          p.id === cleanUser.id
+            ? { ...p, name: cleanUser.name, initials: cleanUser.initials, color: cleanUser.color }
+            : p
+        )
+      : [...plan.participants, cleanUser]
+
+    return { ...plan, participants }
+  })
+
+  if (affectedPlanIds.size === 0) return allPlans
+
+  const db = getFirebaseDb()
+  if (isFirebaseConfigured && db) {
+    await Promise.all(
+      Array.from(affectedPlanIds).map((planId) =>
+        runTransaction(db, async (tx) => {
+          const ref = doc(db, 'plans', planId)
+          const snap = await tx.get(ref)
+          if (!snap.exists()) return
+          const remotePlan = snap.data() as Plan
+          const exists = remotePlan.participants.some((p) => p.id === cleanUser.id)
+          const participants = exists
+            ? remotePlan.participants.map((p) =>
+                p.id === cleanUser.id
+                  ? {
+                      ...p,
+                      name: cleanUser.name,
+                      initials: cleanUser.initials,
+                      color: cleanUser.color,
+                    }
+                  : p
+              )
+            : [...remotePlan.participants, cleanUser]
+          tx.update(ref, { participants: stripUndefined(participants) })
+        })
+      )
+    )
+  } else {
+    saveLocalPlans(nextPlans)
+  }
+
+  return nextPlans
+}
+
 export function updateParticipantVote(
   plan: Plan,
   user: Participant,
@@ -387,10 +451,14 @@ export function updateParticipantVote(
 ): Plan {
   const exists = plan.participants.some((p) => p.id === user.id)
   const participants = exists
-    ? plan.participants.map((p) => (p.id === user.id ? { ...p, name: user.name, initials: user.initials } : p))
+    ? plan.participants.map((p) =>
+        p.id === user.id
+          ? { ...p, name: user.name, initials: user.initials, color: user.color }
+          : p
+      )
     : [...plan.participants, user]
 
-  const userVotes = { ...(plan.availability[user.id] || {}) }
+  const userVotes = { ...plan.availability[user.id] }
   if (status === null) {
     delete userVotes[dateISO]
   } else {
@@ -426,7 +494,13 @@ export function setPlanConfirmedDate(plan: Plan, confirmed: ConfirmedDate | unde
 
 export function updatePlanRsvp(plan: Plan, user: Participant, response: 'going' | 'not_going'): Plan {
   const exists = plan.participants.some((p) => p.id === user.id)
-  const participants = exists ? plan.participants : [...plan.participants, user]
+  const participants = exists
+    ? plan.participants.map((p) =>
+        p.id === user.id
+          ? { ...p, name: user.name, initials: user.initials, color: user.color }
+          : p
+      )
+    : [...plan.participants, user]
   return {
     ...plan,
     participants,
