@@ -1,0 +1,453 @@
+import { useEffect, useMemo, useState } from 'react'
+import { ArrowLeft, MapPin, Pencil, Plus, Share2, Trash2 } from 'lucide-react'
+import type { AvailabilityStatus, ConfirmedDate, Participant, Plan, TimeSlot } from './types/plan'
+import { PLAN_TYPE_META } from './types/plan'
+import {
+  createNewPlanObject,
+  getInitials,
+  loadCurrentUser,
+  persistPlan,
+  pickColorForName,
+  removePlan,
+  resetLocalDemoPlans,
+  saveCurrentUser,
+  setPlanConfirmedDate,
+  subscribeToPlans,
+  updateParticipantVote,
+  updatePlanRsvp,
+} from './services/planStore'
+import { PlanList } from './components/PlanList'
+import { AvailabilityCalendar } from './components/AvailabilityCalendar'
+import { BestDaysPanel } from './components/BestDaysPanel'
+import { CreatePlanSheet, type PlanFormValues } from './components/CreatePlanSheet'
+import { ShareSheet } from './components/ShareSheet'
+import { ProfileModal } from './components/ProfileModal'
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
+}
+
+export function App() {
+  const [currentUser, setCurrentUser] = useState<Participant>(() => loadCurrentUser())
+  const [plans, setPlans] = useState<Plan[]>([])
+  const [activePlanId, setActivePlanId] = useState<string | null>(null)
+  const [showCreate, setShowCreate] = useState(false)
+  const [showEdit, setShowEdit] = useState(false)
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [showShare, setShowShare] = useState(false)
+  const [showProfile, setShowProfile] = useState(false)
+  const [pendingConfirmDate, setPendingConfirmDate] = useState<string | null>(null)
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
+
+  // Subscribe to local or Firebase plans
+  useEffect(() => {
+    const unsubscribe = subscribeToPlans(currentUser, (loaded) => {
+      setPlans(loaded)
+      // Open plan from URL hash if present (#plan=slug)
+      const hash = window.location.hash
+      if (hash.startsWith('#plan=')) {
+        const slug = hash.replace('#plan=', '')
+        const match = loaded.find((p) => p.slug === slug)
+        if (match) setActivePlanId(match.id)
+      }
+    })
+    return () => unsubscribe()
+  }, [currentUser.id])
+
+  // Listen for native PWA install prompt
+  useEffect(() => {
+    const handler = (e: Event) => {
+      e.preventDefault()
+      setInstallPrompt(e as BeforeInstallPromptEvent)
+    }
+    window.addEventListener('beforeinstallprompt', handler)
+    return () => window.removeEventListener('beforeinstallprompt', handler)
+  }, [])
+
+  const activePlan = useMemo(
+    () => plans.find((p) => p.id === activePlanId) || null,
+    [plans, activePlanId]
+  )
+
+  const handleOpenPlan = (planId: string) => {
+    setActivePlanId(planId)
+    const found = plans.find((p) => p.id === planId)
+    if (found) {
+      try {
+        window.history.replaceState(null, '', `#plan=${found.slug}`)
+      } catch {
+        // ignore in sandboxed iframe
+      }
+    }
+  }
+
+  const handleBackHome = () => {
+    setActivePlanId(null)
+    setShowDeleteConfirm(false)
+    setShowEdit(false)
+    try {
+      window.history.replaceState(null, '', window.location.pathname)
+    } catch {
+      // ignore in sandboxed iframe
+    }
+  }
+
+  const handleCreatePlan = async (data: PlanFormValues) => {
+    const newPlan = createNewPlanObject({ ...data, creator: currentUser })
+    const next = await persistPlan(newPlan, plans)
+    setPlans(next)
+    setShowCreate(false)
+    handleOpenPlan(newPlan.id)
+    setShowShare(true)
+  }
+
+  const handleEditPlan = async (data: PlanFormValues) => {
+    if (!activePlan) return
+    const updated: Plan = {
+      ...activePlan,
+      title: data.title,
+      type: data.type,
+      description: data.description,
+      location: data.location,
+      targetPeople: data.targetPeople,
+      defaultSlot: data.defaultSlot,
+      dateRange: {
+        start: data.startDate,
+        end: data.endDate,
+      },
+    }
+    const next = await persistPlan(updated, plans)
+    setPlans(next)
+    setShowEdit(false)
+  }
+
+  const handlePaintDay = async (
+    dateISO: string,
+    status: AvailabilityStatus | null,
+    slot: TimeSlot
+  ) => {
+    if (!activePlan) return
+    const updated = updateParticipantVote(activePlan, currentUser, dateISO, status, slot)
+    const next = await persistPlan(updated, plans)
+    setPlans(next)
+  }
+
+  const handleConfirmDate = async (confirmed: ConfirmedDate | undefined) => {
+    if (!activePlan) return
+    const updated = setPlanConfirmedDate(activePlan, confirmed)
+    const next = await persistPlan(updated, plans)
+    setPlans(next)
+  }
+
+  const handleRsvp = async (response: 'going' | 'not_going') => {
+    if (!activePlan) return
+    const updated = updatePlanRsvp(activePlan, currentUser, response)
+    const next = await persistPlan(updated, plans)
+    setPlans(next)
+  }
+
+  const handleDeletePlan = async () => {
+    if (!activePlan) return
+    const next = await removePlan(activePlan.id, plans)
+    setPlans(next)
+    setShowDeleteConfirm(false)
+    handleBackHome()
+  }
+
+  const handleResetDemoPlans = () => {
+    const restored = resetLocalDemoPlans(currentUser)
+    setPlans(restored)
+    handleBackHome()
+  }
+
+  const handleUpdateName = async (newName: string) => {
+    const updatedUser: Participant = {
+      ...currentUser,
+      name: newName,
+      initials: getInitials(newName),
+      color: pickColorForName(newName),
+    }
+    saveCurrentUser(updatedUser)
+    setCurrentUser(updatedUser)
+
+    const updatedPlans = await Promise.all(
+      plans.map(async (p) => {
+        if (!p.participants.some((part) => part.id === updatedUser.id)) return p
+        const nextPlan: Plan = {
+          ...p,
+          participants: p.participants.map((part) =>
+            part.id === updatedUser.id ? updatedUser : part
+          ),
+        }
+        await persistPlan(nextPlan, plans)
+        return nextPlan
+      })
+    )
+    setPlans(updatedPlans)
+  }
+
+  const handleSwitchUser = (user: Participant) => {
+    saveCurrentUser(user)
+    setCurrentUser(user)
+  }
+
+  const handleInstallPwa = async () => {
+    if (!installPrompt) return
+    await installPrompt.prompt()
+    await installPrompt.userChoice
+    setInstallPrompt(null)
+  }
+
+  const allKnownParticipants = useMemo(() => {
+    const map = new Map<string, Participant>()
+    map.set(currentUser.id, currentUser)
+    for (const p of plans) {
+      for (const member of p.participants) {
+        if (!map.has(member.id)) map.set(member.id, member)
+      }
+    }
+    return Array.from(map.values())
+  }, [plans, currentUser])
+
+  return (
+    <div className="app-shell">
+      {/* Sticky Top App Bar */}
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[#EAE5DC] bg-[#FAF8F4]/92 px-4 py-3 backdrop-blur-md">
+        {activePlan ? (
+          <button
+            id="back-home-btn"
+            type="button"
+            onClick={handleBackHome}
+            className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-[#1A211D] border border-[#E6DFD3]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Planes
+          </button>
+        ) : (
+          <div className="flex items-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#154734] text-sm font-extrabold text-[#FAF8F4] shadow-sm">
+              Q
+            </span>
+            <div>
+              <span className="font-display text-sm font-extrabold text-[#1A211D] block leading-none">
+                Quedamos
+              </span>
+              <span className="text-[10px] font-medium text-[#7B8780]">Calendario 2.0</span>
+            </div>
+          </div>
+        )}
+
+        <div className="flex items-center gap-2">
+          {activePlan && (
+            <button
+              id="open-share-btn"
+              type="button"
+              onClick={() => setShowShare(true)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#154734] px-3 py-1.5 text-xs font-semibold text-white shadow-sm"
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              Compartir
+            </button>
+          )}
+
+          <button
+            id="open-profile-btn"
+            type="button"
+            onClick={() => setShowProfile(true)}
+            title="Tu perfil y ajustes"
+            className="flex items-center gap-1.5 rounded-full border border-[#E6DFD3] bg-white py-1 pl-1 pr-2.5 text-xs font-semibold text-[#1A211D]"
+          >
+            <span
+              className="flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold text-white"
+              style={{ backgroundColor: currentUser.color }}
+            >
+              {currentUser.initials}
+            </span>
+            <span className="max-w-[72px] truncate">{currentUser.name}</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1 px-4 pt-4">
+        {!activePlan ? (
+          <PlanList
+            plans={plans}
+            onOpenPlan={handleOpenPlan}
+            onCreateClick={() => setShowCreate(true)}
+          />
+        ) : (
+          <div className="space-y-4 pb-16">
+            {/* Plan Hero Card */}
+            <div className="rounded-3xl border border-[#E6DFD3] bg-white p-4">
+              <div className="flex items-start justify-between gap-2">
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                    PLAN_TYPE_META[activePlan.type].badgeBg
+                  } ${PLAN_TYPE_META[activePlan.type].badgeText}`}
+                >
+                  <span>{PLAN_TYPE_META[activePlan.type].emoji}</span>
+                  {PLAN_TYPE_META[activePlan.type].label}
+                </span>
+
+                <div className="flex items-center gap-1">
+                  <button
+                    id="edit-plan-btn"
+                    type="button"
+                    onClick={() => setShowEdit(true)}
+                    title="Editar detalles del plan"
+                    className="inline-flex items-center gap-1 rounded-full bg-[#FAF8F4] px-2.5 py-1 text-[11px] font-semibold text-[#154734] border border-[#E6DFD3] hover:bg-[#E3F5EC]"
+                  >
+                    <Pencil className="h-3 w-3" />
+                    Editar
+                  </button>
+                  <button
+                    id="delete-plan-btn"
+                    type="button"
+                    onClick={() => setShowDeleteConfirm(true)}
+                    title="Eliminar plan"
+                    className="flex h-7 w-7 items-center justify-center rounded-full text-[#9AA59F] hover:bg-[#FBEAE6] hover:text-[#D95F43]"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              <h1 className="mt-2 font-display text-xl font-extrabold text-[#1A211D]">
+                {activePlan.title}
+              </h1>
+              <p className="mt-1 text-xs leading-relaxed text-[#5A665F]">
+                {activePlan.description}
+              </p>
+
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-medium text-[#5A665F]">
+                {activePlan.location && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#FAF8F4] px-2.5 py-1">
+                    <MapPin className="h-3 w-3 text-[#154734]" />
+                    {activePlan.location}
+                  </span>
+                )}
+                {activePlan.targetPeople && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#E3F5EC] px-2.5 py-1 text-[#154734]">
+                    Meta: {activePlan.targetPeople} personas
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Interactive Paint & Heatmap Calendar */}
+            <AvailabilityCalendar
+              plan={activePlan}
+              currentUser={currentUser}
+              onPaintDay={handlePaintDay}
+              onSelectDateToConfirm={(dateISO) => setPendingConfirmDate(dateISO)}
+            />
+
+            {/* Best Days, Date Confirmation, RSVP & Calendar Export */}
+            <BestDaysPanel
+              plan={activePlan}
+              currentUser={currentUser}
+              pendingConfirmDate={pendingConfirmDate}
+              onClearPendingConfirm={() => setPendingConfirmDate(null)}
+              onConfirmDate={handleConfirmDate}
+              onRsvp={handleRsvp}
+            />
+          </div>
+        )}
+      </main>
+
+      {/* Floating Action Button on Home */}
+      {!activePlan && (
+        <div className="pointer-events-none fixed bottom-5 left-0 right-0 z-20 mx-auto flex max-w-[460px] justify-end px-4">
+          <button
+            type="button"
+            onClick={() => setShowCreate(true)}
+            aria-label="Crear nuevo plan"
+            className="pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#154734] text-white shadow-[0_10px_25px_rgba(21,71,52,0.35)] hover:bg-[#0F3627] active:scale-95 transition-transform"
+          >
+            <Plus className="h-6 w-6" />
+          </button>
+        </div>
+      )}
+
+      {/* Sheets & Modals */}
+      {showCreate && (
+        <CreatePlanSheet onClose={() => setShowCreate(false)} onSubmit={handleCreatePlan} />
+      )}
+
+      {showEdit && activePlan && (
+        <CreatePlanSheet
+          initialPlan={activePlan}
+          onClose={() => setShowEdit(false)}
+          onSubmit={handleEditPlan}
+        />
+      )}
+
+      {/* Safe Delete Confirmation Sheet */}
+      {showDeleteConfirm && activePlan && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/35 backdrop-blur-[2px] animate-fade-in"
+          onClick={() => setShowDeleteConfirm(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[460px] rounded-t-3xl bg-white p-5 pb-7 shadow-2xl animate-sheet-up space-y-4"
+          >
+            <div className="mx-auto h-1 w-10 rounded-full bg-[#E0D9CD]" />
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#D95F43]">
+                Confirmar eliminación
+              </p>
+              <h3 className="mt-1 font-display text-lg font-bold text-[#1A211D]">
+                ¿Eliminar «{activePlan.title}»?
+              </h3>
+              <p className="mt-1 text-xs text-[#5A665F]">
+                Se borrará el plan junto con las disponibilidades marcadas por el grupo.
+              </p>
+            </div>
+            <div className="flex gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowDeleteConfirm(false)}
+                className="flex-1 rounded-2xl bg-[#F2EEE6] py-3 text-sm font-semibold text-[#5A665F]"
+              >
+                Cancelar
+              </button>
+              <button
+                id="confirm-delete-plan-btn"
+                type="button"
+                onClick={handleDeletePlan}
+                className="flex-1 rounded-2xl bg-[#D95F43] py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#B84327]"
+              >
+                Sí, eliminar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showShare && activePlan && (
+        <ShareSheet
+          plan={activePlan}
+          canInstallPwa={Boolean(installPrompt)}
+          onInstallPwa={handleInstallPwa}
+          onClose={() => setShowShare(false)}
+        />
+      )}
+
+      {showProfile && (
+        <ProfileModal
+          currentUser={currentUser}
+          demoParticipants={allKnownParticipants}
+          onUpdateName={handleUpdateName}
+          onSwitchUser={handleSwitchUser}
+          onResetDemoPlans={handleResetDemoPlans}
+          onClose={() => setShowProfile(false)}
+        />
+      )}
+    </div>
+  )
+}
+
+export default App

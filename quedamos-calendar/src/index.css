@@ -1,0 +1,104 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #faf8f4;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f2eee6;
+  --border-warm: #e6dfd3;
+  --ink-primary: #1a211d;
+  --ink-secondary: #5a665f;
+  --ink-muted: #8a958e;
+  --brand-forest: #154734;
+  --brand-forest-hover: #0f3627;
+  --status-yes: #1b8a5a;
+  --status-yes-soft: #e3f5ec;
+  --status-maybe: #d99326;
+  --status-maybe-soft: #fdf3df;
+  --status-no: #d95f43;
+  --status-no-soft: #fbeae6;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior-y: none;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  letter-spacing: -0.02em;
+}
+
+/* Mobile shell frame on desktop so the user sees the true mobile-first layout */
+.app-shell {
+  min-height: 100dvh;
+  max-width: 460px;
+  margin: 0 auto;
+  background-color: var(--bg-canvas);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 520px) {
+  body {
+    background-color: #ece7dd;
+  }
+  .app-shell {
+    box-shadow: 0 24px 60px rgba(21, 71, 52, 0.12), 0 0 0 1px rgba(26, 33, 29, 0.06);
+  }
+}
+
+.paint-grid {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes sheetUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-sheet-up {
+  animation: sheetUp 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 180ms ease-out forwards;
+}

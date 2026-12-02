@@ -1,0 +1,390 @@
+import {
+  collection,
+  doc,
+  onSnapshot,
+  setDoc,
+  deleteDoc,
+  type Unsubscribe,
+} from 'firebase/firestore'
+import type { AvailabilityStatus, ConfirmedDate, Participant, Plan, PlanType, TimeSlot } from '../types/plan'
+import { addDays, toISODate } from '../utils/dateUtils'
+import { getFirebaseDb, isFirebaseConfigured } from './firebase'
+
+const STORAGE_PLANS_KEY = 'quedamos_plans_v3'
+const STORAGE_USER_KEY = 'quedamos_user_v1'
+
+const AVATAR_COLORS = [
+  '#154734',
+  '#D95F43',
+  '#2E6F95',
+  '#B87D1E',
+  '#6E4C7A',
+  '#2D7D6D',
+  '#A64B3C',
+]
+
+export function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return '?'
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return (parts[0][0] + parts[1][0]).toUpperCase()
+}
+
+export function pickColorForName(name: string): string {
+  let hash = 0
+  for (let i = 0; i < name.length; i++) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash)
+  }
+  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length]
+}
+
+export function createParticipant(name: string, id?: string): Participant {
+  const clean = name.trim()
+  return {
+    id: id || `u_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    name: clean,
+    initials: getInitials(clean),
+    color: pickColorForName(clean),
+    joinedAt: new Date().toISOString(),
+  }
+}
+
+export function loadCurrentUser(): Participant {
+  try {
+    const raw = localStorage.getItem(STORAGE_USER_KEY)
+    if (raw) return JSON.parse(raw) as Participant
+  } catch {
+    // ignore storage errors
+  }
+  const fallback = createParticipant('Tú', 'u_me')
+  saveCurrentUser(fallback)
+  return fallback
+}
+
+export function saveCurrentUser(user: Participant): void {
+  try {
+    localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(user))
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function buildSeedPlans(currentUser: Participant): Plan[] {
+  const today = new Date()
+  const d = (offset: number) => toISODate(addDays(today, offset))
+
+  const carlos = createParticipant('Carlos', 'u_carlos')
+  const lucia = createParticipant('Lucía', 'u_lucia')
+  const javi = createParticipant('Javi', 'u_javi')
+  const marta = createParticipant('Marta', 'u_marta')
+  const pablo = createParticipant('Pablo', 'u_pablo')
+
+  const padelPlan: Plan = {
+    id: 'plan_padel_demo',
+    slug: 'padel-esta-semana',
+    title: 'Pádel 2v2 · Pista indoor',
+    type: 'padel',
+    description: 'Buscamos hueco para echar un partido de hora y media. En cuanto seamos 4 reservamos pista.',
+    location: 'Club Pádel Norte',
+    targetPeople: 4,
+    defaultSlot: 'evening',
+    dateRange: { start: d(0), end: d(14) },
+    participants: [currentUser, carlos, lucia, javi],
+    availability: {
+      [carlos.id]: {
+        [d(1)]: { status: 'yes', slot: 'evening' },
+        [d(2)]: { status: 'yes', slot: 'evening' },
+        [d(3)]: { status: 'maybe', slot: 'evening' },
+        [d(4)]: { status: 'yes', slot: 'evening' },
+        [d(5)]: { status: 'no' },
+        [d(6)]: { status: 'yes', slot: 'morning' },
+        [d(8)]: { status: 'yes', slot: 'evening' },
+        [d(9)]: { status: 'yes', slot: 'evening' },
+        [d(11)]: { status: 'yes', slot: 'evening' },
+      },
+      [lucia.id]: {
+        [d(2)]: { status: 'yes', slot: 'evening' },
+        [d(3)]: { status: 'yes', slot: 'evening' },
+        [d(4)]: { status: 'yes', slot: 'evening' },
+        [d(6)]: { status: 'maybe', slot: 'morning' },
+        [d(8)]: { status: 'yes', slot: 'evening' },
+        [d(9)]: { status: 'yes', slot: 'evening' },
+        [d(11)]: { status: 'yes', slot: 'evening' },
+      },
+      [javi.id]: {
+        [d(2)]: { status: 'no' },
+        [d(4)]: { status: 'yes', slot: 'evening' },
+        [d(5)]: { status: 'yes', slot: 'afternoon' },
+        [d(6)]: { status: 'yes', slot: 'morning' },
+        [d(9)]: { status: 'maybe', slot: 'evening' },
+        [d(11)]: { status: 'yes', slot: 'evening' },
+      },
+      [currentUser.id]: {
+        [d(2)]: { status: 'yes', slot: 'evening' },
+        [d(4)]: { status: 'yes', slot: 'evening' },
+        [d(5)]: { status: 'no' },
+        [d(8)]: { status: 'maybe', slot: 'evening' },
+        [d(11)]: { status: 'yes', slot: 'evening' },
+      },
+    },
+    rsvps: {},
+    createdAt: new Date().toISOString(),
+    createdBy: carlos.id,
+  }
+
+  const cumplePlan: Plan = {
+    id: 'plan_cumple_demo',
+    slug: 'cumple-marta',
+    title: 'Cena Cumple de Marta',
+    type: 'cumple',
+    description: 'Celebramos el cumple con cena y algo después. Pintad qué viernes o sábados podéis.',
+    location: 'Restaurante La Terraza',
+    defaultSlot: 'evening',
+    dateRange: { start: d(2), end: d(24) },
+    participants: [currentUser, marta, lucia, pablo, carlos],
+    availability: {
+      [marta.id]: {
+        [d(5)]: { status: 'yes', slot: 'evening' },
+        [d(6)]: { status: 'yes', slot: 'evening' },
+        [d(12)]: { status: 'yes', slot: 'evening' },
+        [d(13)]: { status: 'yes', slot: 'evening' },
+      },
+      [lucia.id]: {
+        [d(5)]: { status: 'maybe', slot: 'evening' },
+        [d(6)]: { status: 'yes', slot: 'evening' },
+        [d(12)]: { status: 'no' },
+        [d(13)]: { status: 'yes', slot: 'evening' },
+      },
+      [pablo.id]: {
+        [d(5)]: { status: 'yes', slot: 'evening' },
+        [d(6)]: { status: 'yes', slot: 'evening' },
+        [d(13)]: { status: 'yes', slot: 'evening' },
+      },
+      [carlos.id]: {
+        [d(6)]: { status: 'yes', slot: 'evening' },
+        [d(12)]: { status: 'yes', slot: 'evening' },
+        [d(13)]: { status: 'maybe', slot: 'evening' },
+      },
+      [currentUser.id]: {
+        [d(6)]: { status: 'yes', slot: 'evening' },
+      },
+    },
+    rsvps: {},
+    createdAt: new Date().toISOString(),
+    createdBy: marta.id,
+  }
+
+  const espontaneoPlan: Plan = {
+    id: 'plan_espontaneo_demo',
+    slug: 'canas-tardeo',
+    title: 'Cañas y tardeo improvisado',
+    type: 'espontaneo',
+    description: '¿Quién se apunta a desconectar un rato al salir de trabajar esta semana?',
+    location: 'Por el centro',
+    targetPeople: 3,
+    defaultSlot: 'afternoon',
+    dateRange: { start: d(0), end: d(6) },
+    participants: [currentUser, pablo, javi],
+    availability: {
+      [pablo.id]: {
+        [d(0)]: { status: 'yes', slot: 'afternoon' },
+        [d(1)]: { status: 'yes', slot: 'afternoon' },
+        [d(2)]: { status: 'maybe', slot: 'afternoon' },
+      },
+      [javi.id]: {
+        [d(1)]: { status: 'yes', slot: 'afternoon' },
+        [d(3)]: { status: 'yes', slot: 'afternoon' },
+      },
+      [currentUser.id]: {
+        [d(1)]: { status: 'yes', slot: 'afternoon' },
+      },
+    },
+    confirmedDate: {
+      date: d(1),
+      time: '19:30',
+      note: 'Quedamos en la plaza principal',
+    },
+    rsvps: {
+      [pablo.id]: 'going',
+      [javi.id]: 'going',
+      [currentUser.id]: 'going',
+    },
+    createdAt: new Date().toISOString(),
+    createdBy: pablo.id,
+  }
+
+  return [padelPlan, cumplePlan, espontaneoPlan]
+}
+
+export function loadLocalPlans(currentUser: Participant): Plan[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_PLANS_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw) as Plan[]
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed
+    }
+  } catch {
+    // ignore storage errors
+  }
+  const seeded = buildSeedPlans(currentUser)
+  saveLocalPlans(seeded)
+  return seeded
+}
+
+export function saveLocalPlans(plans: Plan[]): void {
+  try {
+    localStorage.setItem(STORAGE_PLANS_KEY, JSON.stringify(plans))
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function resetLocalDemoPlans(currentUser: Participant): Plan[] {
+  const seeded = buildSeedPlans(currentUser)
+  saveLocalPlans(seeded)
+  return seeded
+}
+
+export function subscribeToPlans(
+  currentUser: Participant,
+  onChange: (plans: Plan[]) => void
+): Unsubscribe {
+  const db = getFirebaseDb()
+  if (isFirebaseConfigured && db) {
+    return onSnapshot(collection(db, 'plans'), (snapshot) => {
+      const remotePlans = snapshot.docs.map((d) => d.data() as Plan)
+      remotePlans.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      onChange(remotePlans)
+    })
+  }
+  onChange(loadLocalPlans(currentUser))
+  return () => {}
+}
+
+export async function persistPlan(plan: Plan, allPlans: Plan[]): Promise<Plan[]> {
+  const next = allPlans.some((p) => p.id === plan.id)
+    ? allPlans.map((p) => (p.id === plan.id ? plan : p))
+    : [plan, ...allPlans]
+
+  const db = getFirebaseDb()
+  if (isFirebaseConfigured && db) {
+    await setDoc(doc(db, 'plans', plan.id), plan)
+  } else {
+    saveLocalPlans(next)
+  }
+  return next
+}
+
+export async function removePlan(planId: string, allPlans: Plan[]): Promise<Plan[]> {
+  const next = allPlans.filter((p) => p.id !== planId)
+  const db = getFirebaseDb()
+  if (isFirebaseConfigured && db) {
+    await deleteDoc(doc(db, 'plans', planId))
+  } else {
+    saveLocalPlans(next)
+  }
+  return next
+}
+
+export function createNewPlanObject(params: {
+  title: string
+  type: PlanType
+  description: string
+  location?: string
+  targetPeople?: number
+  defaultSlot: TimeSlot
+  startDate: string
+  endDate: string
+  creator: Participant
+}): Plan {
+  const slugBase = params.title
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 28)
+
+  const id = `plan_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`
+
+  return {
+    id,
+    slug: `${slugBase || 'plan'}-${id.slice(-4)}`,
+    title: params.title.trim(),
+    type: params.type,
+    description: params.description.trim(),
+    location: params.location?.trim() || undefined,
+    targetPeople: params.targetPeople,
+    defaultSlot: params.defaultSlot,
+    dateRange: {
+      start: params.startDate,
+      end: params.endDate,
+    },
+    participants: [params.creator],
+    availability: {
+      [params.creator.id]: {},
+    },
+    rsvps: {},
+    createdAt: new Date().toISOString(),
+    createdBy: params.creator.id,
+  }
+}
+
+export function updateParticipantVote(
+  plan: Plan,
+  user: Participant,
+  dateISO: string,
+  status: AvailabilityStatus | null,
+  slot?: TimeSlot
+): Plan {
+  const exists = plan.participants.some((p) => p.id === user.id)
+  const participants = exists
+    ? plan.participants.map((p) => (p.id === user.id ? { ...p, name: user.name, initials: user.initials } : p))
+    : [...plan.participants, user]
+
+  const userVotes = { ...(plan.availability[user.id] || {}) }
+  if (status === null) {
+    delete userVotes[dateISO]
+  } else {
+    userVotes[dateISO] = { status, slot: slot || plan.defaultSlot }
+  }
+
+  return {
+    ...plan,
+    participants,
+    availability: {
+      ...plan.availability,
+      [user.id]: userVotes,
+    },
+  }
+}
+
+export function setPlanConfirmedDate(plan: Plan, confirmed: ConfirmedDate | undefined): Plan {
+  const nextRsvps = { ...plan.rsvps }
+  if (confirmed) {
+    // Auto-mark everyone who voted 'yes' on that date as 'going' initially
+    for (const p of plan.participants) {
+      if (plan.availability[p.id]?.[confirmed.date]?.status === 'yes' && !nextRsvps[p.id]) {
+        nextRsvps[p.id] = 'going'
+      }
+    }
+  }
+  return {
+    ...plan,
+    confirmedDate: confirmed,
+    rsvps: confirmed ? nextRsvps : {},
+  }
+}
+
+export function updatePlanRsvp(plan: Plan, user: Participant, response: 'going' | 'not_going'): Plan {
+  const exists = plan.participants.some((p) => p.id === user.id)
+  const participants = exists ? plan.participants : [...plan.participants, user]
+  return {
+    ...plan,
+    participants,
+    rsvps: {
+      ...plan.rsvps,
+      [user.id]: response,
+    },
+  }
+}

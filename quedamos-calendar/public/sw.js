@@ -1,0 +1,42 @@
+const CACHE_NAME = 'quedamos-v2';
+const PRECACHE_URLS = ['./', './index.html', './manifest.webmanifest', './app-icon.jpg'];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS)).catch(() => {})
+  );
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    )
+  );
+  self.clients.claim();
+});
+
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+  event.respondWith(
+    fetch(event.request)
+      .then((response) => {
+        const clone = response.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)).catch(() => {});
+        return response;
+      })
+      .catch(() => caches.match(event.request))
+  );
+});
+
+self.addEventListener('push', (event) => {
+  const data = event.data ? event.data.json() : { title: 'Quedamos', body: 'Hay novedades en tu plan.' };
+  event.waitUntil(
+    self.registration.showNotification(data.title || 'Quedamos', {
+      body: data.body || 'Revisa la disponibilidad del grupo.',
+      icon: './app-icon.jpg',
+      badge: './app-icon.jpg',
+    })
+  );
+});
