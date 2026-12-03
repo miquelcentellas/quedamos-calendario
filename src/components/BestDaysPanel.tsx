@@ -21,7 +21,7 @@ export const BestDaysPanel: React.FC<BestDaysPanelProps> = ({
   onConfirmDate,
   onRsvp,
 }) => {
-  const bestDays = getBestDays(plan, 3)
+  const bestDays = getBestDays(plan, 5)
   const [confirmTime, setConfirmTime] = useState('19:30')
   const [confirmNote, setConfirmNote] = useState('')
   const [dateToConfirm, setDateToConfirm] = useState<string | null>(null)
@@ -195,9 +195,14 @@ export const BestDaysPanel: React.FC<BestDaysPanelProps> = ({
                       {day.maybe.length > 0
                         ? ` · ${day.maybe.length} quizá (${day.maybe.map((p) => p.name).join(', ')})`
                         : ''}
-                      {day.no.length > 0
-                        ? ` · No: ${day.no.map((p) => p.name).join(', ')}`
-                        : ''}
+                      {day.no.length > 0 && (
+                        <>
+                          {' · '}
+                          <span className="font-medium text-[#DC2626]">
+                            No: {day.no.map((p) => p.name).join(', ')}
+                          </span>
+                        </>
+                      )}
                     </p>
                   </div>
 
