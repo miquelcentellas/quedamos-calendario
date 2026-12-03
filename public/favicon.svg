@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#154734" />
+  <rect width="512" height="512" fill="#1B1C1E" />
   <text
     x="256"
-    y="324"
+    y="302"
     text-anchor="middle"
-    fill="#FAF8F4"
+    fill="#FFFFFF"
     font-family="DejaVu Sans, Liberation Sans, Arial, Helvetica, sans-serif"
-    font-size="215"
+    font-size="155"
     font-weight="700"
   >Q</text>
 </svg>

@@ -1,5 +1,5 @@
-const CACHE_NAME = 'quedamos-v6';
-const PRECACHE_URLS = ['./', './index.html', './manifest.webmanifest', './app-icon-192.png'];
+const CACHE_NAME = 'quedamos-v7';
+const PRECACHE_URLS = ['./', './index.html', './manifest.webmanifest', './icon-q-bw-192.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -62,8 +62,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title || 'Quedamos', {
       body: data.body || 'Revisa la disponibilidad del grupo.',
-      icon: './app-icon-192.png',
-      badge: './app-icon-192.png',
+      icon: './icon-q-bw-192.png',
+      badge: './icon-q-bw-192.png',
     })
   );
 });
