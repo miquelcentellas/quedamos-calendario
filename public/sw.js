@@ -1,4 +1,4 @@
-const CACHE_NAME = 'quedamos-v5';
+const CACHE_NAME = 'quedamos-v6';
 const PRECACHE_URLS = ['./', './index.html', './manifest.webmanifest', './app-icon-192.png'];
 
 self.addEventListener('install', (event) => {

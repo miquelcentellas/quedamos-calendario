@@ -2,11 +2,11 @@
   <rect width="512" height="512" fill="#154734" />
   <text
     x="256"
-    y="352"
+    y="324"
     text-anchor="middle"
     fill="#FAF8F4"
     font-family="DejaVu Sans, Liberation Sans, Arial, Helvetica, sans-serif"
-    font-size="310"
+    font-size="215"
     font-weight="700"
   >Q</text>
 </svg>
