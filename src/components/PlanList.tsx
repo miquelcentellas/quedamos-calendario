@@ -1,8 +1,8 @@
-import React from 'react'
+import React, { useMemo } from 'react'
 import { CalendarCheck2, ChevronRight, MapPin, Plus, Sparkles, Users } from 'lucide-react'
 import type { Plan } from '../types/plan'
 import { PLAN_TYPE_META } from '../types/plan'
-import { formatShortDate, getBestDays } from '../utils/dateUtils'
+import { formatShortDate, getBestDays, sortPlansChronologically } from '../utils/dateUtils'
 
 interface PlanListProps {
   plans: Plan[]
@@ -11,6 +11,8 @@ interface PlanListProps {
 }
 
 export const PlanList: React.FC<PlanListProps> = ({ plans, onOpenPlan, onCreateClick }) => {
+  const sortedPlans = useMemo(() => sortPlansChronologically(plans), [plans])
+
   return (
     <div className="space-y-4 pb-24">
       <div className="flex items-end justify-between px-1">
@@ -33,7 +35,7 @@ export const PlanList: React.FC<PlanListProps> = ({ plans, onOpenPlan, onCreateC
         </button>
       </div>
 
-      {plans.length === 0 ? (
+      {sortedPlans.length === 0 ? (
         <div className="rounded-3xl border border-[#E6DFD3] bg-white p-8 text-center space-y-3">
           <div className="text-3xl">📅</div>
           <h2 className="font-display text-base font-bold text-[#1A211D]">
@@ -52,7 +54,7 @@ export const PlanList: React.FC<PlanListProps> = ({ plans, onOpenPlan, onCreateC
         </div>
       ) : (
         <div className="space-y-3">
-          {plans.map((plan) => {
+          {sortedPlans.map((plan) => {
             const meta = PLAN_TYPE_META[plan.type]
             const best = getBestDays(plan, 1)[0]
 
