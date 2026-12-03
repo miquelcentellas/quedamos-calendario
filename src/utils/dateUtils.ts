@@ -162,3 +162,41 @@ export function getBestDays(plan: Plan, limit = 4): DaySummary[] {
 
   return summaries.slice(0, limit)
 }
+
+export function sortPlansChronologically(plans: Plan[]): Plan[] {
+  const enriched = plans.map((plan) => {
+    const confirmedDate = plan.confirmedDate?.date
+    const bestDay = confirmedDate ? undefined : getBestDays(plan, 1)[0]
+    const effectiveDate = confirmedDate ?? bestDay?.dateISO ?? null
+    const isConfirmed = Boolean(confirmedDate)
+    const confirmedTime = plan.confirmedDate?.time || ''
+    return { plan, effectiveDate, isConfirmed, confirmedTime }
+  })
+
+  enriched.sort((a, b) => {
+    // Plans with a confirmed or voted date come before plans with no votes yet
+    if (a.effectiveDate && !b.effectiveDate) return -1
+    if (!a.effectiveDate && b.effectiveDate) return 1
+
+    if (a.effectiveDate && b.effectiveDate) {
+      const dateCmp = a.effectiveDate.localeCompare(b.effectiveDate)
+      if (dateCmp !== 0) return dateCmp
+
+      // On the same day, a confirmed date takes priority over a tentative top-voted day
+      if (a.isConfirmed !== b.isConfirmed) return a.isConfirmed ? -1 : 1
+
+      // If both are confirmed on the same day, order by time ascending
+      if (a.isConfirmed && b.isConfirmed && a.confirmedTime !== b.confirmedTime) {
+        return a.confirmedTime.localeCompare(b.confirmedTime)
+      }
+    } else {
+      // Neither plan has votes yet: sort by their start date chronologically
+      const startCmp = a.plan.dateRange.start.localeCompare(b.plan.dateRange.start)
+      if (startCmp !== 0) return startCmp
+    }
+
+    return a.plan.createdAt.localeCompare(b.plan.createdAt)
+  })
+
+  return enriched.map((entry) => entry.plan)
+}
