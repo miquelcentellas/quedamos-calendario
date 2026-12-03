@@ -4,9 +4,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Eraser,
-  Flame,
   HelpCircle,
-  Paintbrush,
   Sparkles,
   X,
 } from 'lucide-react'
@@ -48,6 +46,8 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({
 
   const isDraggingRef = useRef(false)
   const lastPaintedRef = useRef<string | null>(null)
+  const pointerStartRef = useRef<{ x: number; y: number } | null>(null)
+  const pointerMovedRef = useRef(false)
 
   const cells = useMemo(() => getMonthGrid(viewYear, viewMonth), [viewYear, viewMonth])
   const today = todayISO()
@@ -101,10 +101,15 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({
     }
   }
 
-  const handlePointerDown = (dateISO: string, inRange: boolean) => {
+  const handlePointerDown = (
+    e: React.PointerEvent<HTMLButtonElement>,
+    dateISO: string,
+    inRange: boolean
+  ) => {
     if (!inRange) return
     if (mode === 'heatmap') {
-      setInspectedDay(dateISO)
+      pointerStartRef.current = { x: e.clientX, y: e.clientY }
+      pointerMovedRef.current = false
       return
     }
     isDraggingRef.current = true
@@ -112,8 +117,27 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({
     applyBrush(dateISO, true)
   }
 
+  const handleDayClick = (dateISO: string, inRange: boolean) => {
+    if (!inRange || mode !== 'heatmap') return
+    if (pointerMovedRef.current) {
+      pointerMovedRef.current = false
+      return
+    }
+    setInspectedDay(dateISO)
+  }
+
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!isDraggingRef.current || mode !== 'paint') return
+    if (mode === 'heatmap') {
+      if (pointerStartRef.current) {
+        const dx = e.clientX - pointerStartRef.current.x
+        const dy = e.clientY - pointerStartRef.current.y
+        if (Math.hypot(dx, dy) > 8) {
+          pointerMovedRef.current = true
+        }
+      }
+      return
+    }
+    if (!isDraggingRef.current) return
     const target = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null
     const cellEl = target?.closest('[data-date]') as HTMLElement | null
     const dateISO = cellEl?.dataset.date
@@ -126,6 +150,12 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({
   const stopDragging = () => {
     isDraggingRef.current = false
     lastPaintedRef.current = null
+    pointerStartRef.current = null
+  }
+
+  const handlePointerCancel = () => {
+    pointerMovedRef.current = true
+    stopDragging()
   }
 
   const inspectedSummary = inspectedDay ? getDaySummary(plan, inspectedDay) : null
@@ -138,27 +168,25 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({
           id="mode-heatmap-btn"
           type="button"
           onClick={() => setMode('heatmap')}
-          className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-semibold transition-all ${
+          className={`flex items-center justify-center rounded-xl py-2.5 text-xs font-semibold transition-all ${
             mode === 'heatmap'
               ? 'bg-white text-[#154734] shadow-sm'
               : 'text-[#5A665F] hover:text-[#1A211D]'
           }`}
         >
-          <Flame className="h-3.5 w-3.5" />
-          Mapa de calor
+          Sugerencias del grupo
         </button>
         <button
           id="mode-paint-btn"
           type="button"
           onClick={() => setMode('paint')}
-          className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-semibold transition-all ${
+          className={`flex items-center justify-center rounded-xl py-2.5 text-xs font-semibold transition-all ${
             mode === 'paint'
               ? 'bg-white text-[#154734] shadow-sm'
               : 'text-[#5A665F] hover:text-[#1A211D]'
           }`}
         >
-          <Paintbrush className="h-3.5 w-3.5" />
-          Pintar mis días
+          Seleccionar mis días
         </button>
       </div>
 
@@ -269,7 +297,7 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({
         className="rounded-3xl border border-[#E6DFD3] bg-white p-3.5 shadow-[0_2px_12px_rgba(26,33,29,0.04)]"
         onPointerMove={handlePointerMove}
         onPointerUp={stopDragging}
-        onPointerCancel={stopDragging}
+        onPointerCancel={handlePointerCancel}
         onPointerLeave={stopDragging}
       >
         {/* Month Header */}
@@ -305,7 +333,7 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({
         </div>
 
         {/* Days Grid */}
-        <div className={`grid grid-cols-7 gap-1.5 ${mode === 'paint' ? 'paint-grid' : ''}`}>
+        <div className={`grid grid-cols-7 gap-1.5 ${mode === 'paint' ? 'paint-grid' : 'touch-pan-y'}`}>
           {cells.map(({ dateISO, inMonth }) => {
             const inRange = isWithinRange(dateISO, plan.dateRange.start, plan.dateRange.end)
             const dayNum = Number(dateISO.slice(-2))
@@ -349,7 +377,8 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({
                 type="button"
                 data-date={dateISO}
                 disabled={!inRange}
-                onPointerDown={() => handlePointerDown(dateISO, inRange)}
+                onPointerDown={(e) => handlePointerDown(e, dateISO, inRange)}
+                onClick={() => handleDayClick(dateISO, inRange)}
                 className={`relative flex h-12 flex-col items-center justify-center rounded-2xl text-xs font-semibold transition-transform active:scale-95 ${cellStyle} ${
                   !inMonth && inRange ? 'opacity-70' : ''
                 } ${isConfirmed ? 'ring-2 ring-[#D95F43] ring-offset-1' : ''} ${

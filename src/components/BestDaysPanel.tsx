@@ -159,7 +159,7 @@ export const BestDaysPanel: React.FC<BestDaysPanelProps> = ({
 
         {bestDays.length === 0 ? (
           <p className="rounded-2xl bg-[#FAF8F4] p-3 text-xs text-[#6B7670]">
-            Aún no hay días marcados. Usa el calendario de arriba para pintar cuándo puedes.
+            Aún no hay días marcados. Usa el calendario de arriba para seleccionar cuándo puedes.
           </p>
         ) : (
           <div className="space-y-2">
@@ -189,10 +189,15 @@ export const BestDaysPanel: React.FC<BestDaysPanelProps> = ({
                         </span>
                       )}
                     </div>
-                    <p className="mt-0.5 truncate text-[11px] text-[#5A665F]">
+                    <p className="mt-0.5 text-[11px] leading-snug text-[#5A665F]">
                       {day.yes.length} pueden
-                      {day.maybe.length > 0 ? ` · ${day.maybe.length} quizá` : ''}
                       {day.yes.length > 0 ? ` (${day.yes.map((p) => p.name).join(', ')})` : ''}
+                      {day.maybe.length > 0
+                        ? ` · ${day.maybe.length} quizá (${day.maybe.map((p) => p.name).join(', ')})`
+                        : ''}
+                      {day.no.length > 0
+                        ? ` · No: ${day.no.map((p) => p.name).join(', ')}`
+                        : ''}
                     </p>
                   </div>
 
