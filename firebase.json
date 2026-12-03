@@ -20,11 +20,11 @@
         ]
       },
       {
-        "source": "/@(sw.js|manifest.webmanifest|index.html)",
+        "source": "/@(sw.js|manifest.webmanifest|index.html|version.json)",
         "headers": [
           {
             "key": "Cache-Control",
-            "value": "no-cache"
+            "value": "no-cache, no-store, must-revalidate"
           }
         ]
       }
