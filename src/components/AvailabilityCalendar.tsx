@@ -4,9 +4,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Eraser,
-  Flame,
   HelpCircle,
-  Paintbrush,
   Sparkles,
   X,
 } from 'lucide-react'
@@ -170,26 +168,24 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({
           id="mode-heatmap-btn"
           type="button"
           onClick={() => setMode('heatmap')}
-          className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-semibold transition-all ${
+          className={`flex items-center justify-center rounded-xl py-2.5 text-xs font-semibold transition-all ${
             mode === 'heatmap'
               ? 'bg-white text-[#154734] shadow-sm'
               : 'text-[#5A665F] hover:text-[#1A211D]'
           }`}
         >
-          <Flame className="h-3.5 w-3.5" />
           Sugerencias del grupo
         </button>
         <button
           id="mode-paint-btn"
           type="button"
           onClick={() => setMode('paint')}
-          className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-semibold transition-all ${
+          className={`flex items-center justify-center rounded-xl py-2.5 text-xs font-semibold transition-all ${
             mode === 'paint'
               ? 'bg-white text-[#154734] shadow-sm'
               : 'text-[#5A665F] hover:text-[#1A211D]'
           }`}
         >
-          <Paintbrush className="h-3.5 w-3.5" />
           Seleccionar mis días
         </button>
       </div>

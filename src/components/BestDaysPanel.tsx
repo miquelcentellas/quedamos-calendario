@@ -189,10 +189,15 @@ export const BestDaysPanel: React.FC<BestDaysPanelProps> = ({
                         </span>
                       )}
                     </div>
-                    <p className="mt-0.5 truncate text-[11px] text-[#5A665F]">
+                    <p className="mt-0.5 text-[11px] leading-snug text-[#5A665F]">
                       {day.yes.length} pueden
-                      {day.maybe.length > 0 ? ` · ${day.maybe.length} quizá` : ''}
                       {day.yes.length > 0 ? ` (${day.yes.map((p) => p.name).join(', ')})` : ''}
+                      {day.maybe.length > 0
+                        ? ` · ${day.maybe.length} quizá (${day.maybe.map((p) => p.name).join(', ')})`
+                        : ''}
+                      {day.no.length > 0
+                        ? ` · No: ${day.no.map((p) => p.name).join(', ')}`
+                        : ''}
                     </p>
                   </div>
 
