@@ -1,5 +1,18 @@
-import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, MapPin, Pencil, Plus, Share2, Trash2, UserMinus, Users, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  ArrowDown,
+  ArrowLeft,
+  Check,
+  MapPin,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Share2,
+  Trash2,
+  UserMinus,
+  Users,
+  X,
+} from 'lucide-react'
 import type { AvailabilityStatus, ConfirmedDate, Participant, Plan, TimeSlot } from './types/plan'
 import { PLAN_TYPE_META } from './types/plan'
 import {
@@ -9,6 +22,7 @@ import {
   needsUserOnboarding,
   persistPlan,
   pickColorForName,
+  refreshPlansFromServer,
   removeParticipantFromPlan,
   removePlan,
   resetLocalDemoPlans,
@@ -19,6 +33,7 @@ import {
   updateParticipantVote,
   updatePlanRsvp,
 } from './services/planStore'
+import { checkForAppUpdate } from './utils/appUpdate'
 import { PlanList } from './components/PlanList'
 import { AvailabilityCalendar } from './components/AvailabilityCalendar'
 import { BestDaysPanel } from './components/BestDaysPanel'
@@ -225,8 +240,147 @@ export function App() {
     return Array.from(map.values())
   }, [plans, currentUser])
 
+  const [pullDistance, setPullDistance] = useState(0)
+  const [pullStatus, setPullStatus] = useState<'idle' | 'pulling' | 'refreshing' | 'done'>('idle')
+  const pullStartYRef = useRef<number | null>(null)
+  const pullDistanceRef = useRef(0)
+
+  const PULL_THRESHOLD = 56
+  const MAX_PULL = 84
+
+  const isAnyModalOpen =
+    showCreate ||
+    showEdit ||
+    showDeleteConfirm ||
+    showShare ||
+    showProfile ||
+    showParticipants ||
+    needsUserOnboarding(currentUser)
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (pullStatus === 'refreshing' || isAnyModalOpen) return
+    if (window.scrollY > 0) return
+    const target = e.target as HTMLElement | null
+    if (target?.closest('.paint-grid')) return
+    pullStartYRef.current = e.touches[0]?.clientY ?? null
+    pullDistanceRef.current = 0
+  }
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (pullStartYRef.current === null || pullStatus === 'refreshing') return
+    if (window.scrollY > 0) {
+      pullStartYRef.current = null
+      pullDistanceRef.current = 0
+      setPullDistance(0)
+      setPullStatus('idle')
+      return
+    }
+    const currentY = e.touches[0]?.clientY ?? pullStartYRef.current
+    const dy = currentY - pullStartYRef.current
+    if (dy > 8) {
+      const damped = Math.min(MAX_PULL, dy * 0.45)
+      pullDistanceRef.current = damped
+      setPullDistance(damped)
+      setPullStatus('pulling')
+    } else if (pullDistanceRef.current > 0) {
+      pullDistanceRef.current = 0
+      setPullDistance(0)
+      setPullStatus('idle')
+    }
+  }
+
+  const handleTouchEnd = async () => {
+    if (pullStartYRef.current === null || pullStatus === 'refreshing') return
+    pullStartYRef.current = null
+    const dist = pullDistanceRef.current
+    pullDistanceRef.current = 0
+
+    if (dist < PULL_THRESHOLD) {
+      setPullDistance(0)
+      setPullStatus('idle')
+      return
+    }
+
+    setPullStatus('refreshing')
+    setPullDistance(52)
+    try {
+      const [freshPlans] = await Promise.all([
+        refreshPlansFromServer(currentUser),
+        checkForAppUpdate(),
+      ])
+      setSyncError(null)
+      setPlans(freshPlans)
+      setPullStatus('done')
+      window.setTimeout(() => {
+        setPullDistance(0)
+        setPullStatus('idle')
+      }, 650)
+    } catch {
+      setSyncError('No se pudo actualizar. Comprueba tu conexión.')
+      setPullDistance(0)
+      setPullStatus('idle')
+    }
+  }
+
   return (
-    <div className="app-shell">
+    <div
+      className="app-shell"
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={() => {
+        void handleTouchEnd()
+      }}
+      onTouchCancel={() => {
+        pullStartYRef.current = null
+        pullDistanceRef.current = 0
+        if (pullStatus !== 'refreshing') {
+          setPullDistance(0)
+          setPullStatus('idle')
+        }
+      }}
+    >
+      {/* Pull-to-Refresh Indicator */}
+      <div
+        aria-live="polite"
+        className={`flex items-center justify-center overflow-hidden bg-[#FAF8F4] ${
+          pullStatus === 'pulling' ? '' : 'transition-[height] duration-200 ease-out'
+        }`}
+        style={{ height: `${pullDistance}px` }}
+      >
+        <div
+          className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold shadow-sm transition-colors ${
+            pullStatus === 'refreshing' || pullStatus === 'done' || pullDistance >= PULL_THRESHOLD
+              ? 'border-[#BFE6D3] bg-[#E3F5EC] text-[#154734]'
+              : 'border-[#E6DFD3] bg-white text-[#5A665F]'
+          }`}
+        >
+          {pullStatus === 'refreshing' ? (
+            <>
+              <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+              Actualizando...
+            </>
+          ) : pullStatus === 'done' ? (
+            <>
+              <Check className="h-3.5 w-3.5" />
+              Actualizado
+            </>
+          ) : pullDistance >= PULL_THRESHOLD ? (
+            <>
+              <RefreshCw className="h-3.5 w-3.5" />
+              Suelta para actualizar
+            </>
+          ) : (
+            <>
+              <ArrowDown
+                className="h-3.5 w-3.5 transition-transform duration-150"
+                style={{ transform: `rotate(${Math.min(180, (pullDistance / PULL_THRESHOLD) * 180)}deg)` }}
+              />
+              Desliza para actualizar
+            </>
+          )}
+        </div>
+      </div>
+
       {/* Sticky Top App Bar */}
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[#EAE5DC] bg-[#FAF8F4]/92 px-4 py-3 backdrop-blur-md">
         {activePlan ? (

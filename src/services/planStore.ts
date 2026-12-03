@@ -1,6 +1,8 @@
 import {
   collection,
   doc,
+  getDocs,
+  getDocsFromServer,
   onSnapshot,
   runTransaction,
   setDoc,
@@ -307,6 +309,23 @@ export function subscribeToPlans(
   }
   onChange(loadLocalPlans(currentUser))
   return () => {}
+}
+
+export async function refreshPlansFromServer(currentUser: Participant): Promise<Plan[]> {
+  const db = getFirebaseDb()
+  if (isFirebaseConfigured && db) {
+    const plansCol = collection(db, 'plans')
+    let snapshot
+    try {
+      snapshot = await getDocsFromServer(plansCol)
+    } catch {
+      snapshot = await getDocs(plansCol)
+    }
+    const remotePlans = snapshot.docs.map((d) => d.data() as Plan)
+    remotePlans.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    return remotePlans
+  }
+  return loadLocalPlans(currentUser)
 }
 
 export async function persistPlan(plan: Plan, allPlans: Plan[]): Promise<Plan[]> {
