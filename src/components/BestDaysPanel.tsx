@@ -159,7 +159,7 @@ export const BestDaysPanel: React.FC<BestDaysPanelProps> = ({
 
         {bestDays.length === 0 ? (
           <p className="rounded-2xl bg-[#FAF8F4] p-3 text-xs text-[#6B7670]">
-            Aún no hay días marcados. Usa el calendario de arriba para pintar cuándo puedes.
+            Aún no hay días marcados. Usa el calendario de arriba para seleccionar cuándo puedes.
           </p>
         ) : (
           <div className="space-y-2">
