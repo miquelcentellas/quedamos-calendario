@@ -1,4 +1,4 @@
-const CACHE_NAME = 'quedamos-v3';
+const CACHE_NAME = 'quedamos-v4';
 const PRECACHE_URLS = ['./', './index.html', './manifest.webmanifest', './app-icon.jpg'];
 
 self.addEventListener('install', (event) => {
@@ -21,6 +21,28 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+
+  // Never cache version.json so iOS & Android PWAs always see new deploys immediately
+  if (url.pathname.endsWith('/version.json') || url.pathname === '/version.json') {
+    event.respondWith(fetch(event.request, { cache: 'no-store' }));
+    return;
+  }
+
+  // For HTML navigations, always revalidate with the network first
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request, { cache: 'no-cache' })
+        .then((response) => {
+          if (response.ok) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', clone)).catch(() => {});
+          }
+          return response;
+        })
+        .catch(() => caches.match('./index.html'))
+    );
+    return;
+  }
 
   event.respondWith(
     fetch(event.request)
