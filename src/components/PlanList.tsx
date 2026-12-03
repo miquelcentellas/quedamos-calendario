@@ -1,6 +1,6 @@
-import React, { useMemo } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { CalendarCheck2, ChevronRight, MapPin, Plus, Sparkles, Users } from 'lucide-react'
-import type { Plan } from '../types/plan'
+import type { Participant, Plan } from '../types/plan'
 import { PLAN_TYPE_META } from '../types/plan'
 import { formatShortDate, getBestDays, sortPlansChronologically } from '../utils/dateUtils'
 
@@ -8,6 +8,76 @@ interface PlanListProps {
   plans: Plan[]
   onOpenPlan: (planId: string) => void
   onCreateClick: () => void
+}
+
+const AVATAR_SIZE = 24
+const NORMAL_STEP = 18 // 24px - 6px (-space-x-1.5)
+const TIGHT_STEP = 14 // 24px - 10px (-space-x-2.5)
+
+const AdaptiveAvatarStack: React.FC<{ participants: Participant[] }> = ({ participants }) => {
+  const slotRef = useRef<HTMLDivElement | null>(null)
+  const [availableWidth, setAvailableWidth] = useState<number>(0)
+
+  useEffect(() => {
+    const el = slotRef.current
+    if (!el) return
+    const update = () => setAvailableWidth(el.clientWidth)
+    update()
+
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  const total = participants.length
+  const normalWidth = AVATAR_SIZE + Math.max(0, total - 1) * NORMAL_STEP
+  const tightWidth = AVATAR_SIZE + Math.max(0, total - 1) * TIGHT_STEP
+
+  let overlapClass = '-space-x-1.5'
+  let visibleCount = total
+
+  if (availableWidth > 0) {
+    if (normalWidth <= availableWidth) {
+      overlapClass = '-space-x-1.5'
+      visibleCount = total
+    } else if (tightWidth <= availableWidth) {
+      overlapClass = '-space-x-2.5'
+      visibleCount = total
+    } else {
+      overlapClass = '-space-x-2.5'
+      const maxSlots = Math.max(2, Math.floor((availableWidth - AVATAR_SIZE) / TIGHT_STEP) + 1)
+      visibleCount = Math.max(1, Math.min(total - 1, maxSlots - 1))
+    }
+  }
+
+  const shown = participants.slice(0, visibleCount)
+  const hiddenCount = total - visibleCount
+
+  return (
+    <div ref={slotRef} className="flex min-w-0 flex-1 justify-end">
+      <div className={`flex items-center ${overlapClass}`}>
+        {shown.map((p) => (
+          <span
+            key={p.id}
+            title={p.name}
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-white text-[9px] font-bold text-white"
+            style={{ backgroundColor: p.color }}
+          >
+            {p.initials}
+          </span>
+        ))}
+        {hiddenCount > 0 && (
+          <span
+            title={`${hiddenCount} más`}
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-white bg-[#EFECE5] text-[9px] font-bold text-[#5A665F]"
+          >
+            +{hiddenCount}
+          </span>
+        )}
+      </div>
+    </div>
+  )
 }
 
 export const PlanList: React.FC<PlanListProps> = ({ plans, onOpenPlan, onCreateClick }) => {
@@ -102,40 +172,25 @@ export const PlanList: React.FC<PlanListProps> = ({ plans, onOpenPlan, onCreateC
                   </span>
                 </div>
 
-                {/* Footer bar: confirmed date or best candidate */}
-                <div className="mt-3.5 flex items-center justify-between border-t border-[#F2EEE6] pt-3">
+                {/* Footer bar: confirmed date or best candidate + adaptive participant initials */}
+                <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-[#F2EEE6] pt-3">
                   {plan.confirmedDate ? (
-                    <span className="text-xs font-semibold text-[#154734] capitalize">
+                    <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-[#154734] capitalize">
                       ✓ {formatShortDate(plan.confirmedDate.date)} · {plan.confirmedDate.time}
                     </span>
                   ) : best ? (
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1B8A5A] capitalize">
+                    <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-[#1B8A5A] capitalize">
                       <Sparkles className="h-3.5 w-3.5" />
                       Gana {formatShortDate(best.dateISO)} ({best.yes.length}
                       {plan.targetPeople ? `/${plan.targetPeople}` : ''})
                     </span>
                   ) : (
-                    <span className="text-xs text-[#8A958E]">Sin votos todavía</span>
+                    <span className="shrink-0 whitespace-nowrap text-xs text-[#8A958E]">
+                      Sin votos todavía
+                    </span>
                   )}
 
-                  {/* Participant initials stack */}
-                  <div className="flex -space-x-1.5">
-                    {plan.participants.slice(0, 4).map((p) => (
-                      <span
-                        key={p.id}
-                        title={p.name}
-                        className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-white text-[9px] font-bold text-white"
-                        style={{ backgroundColor: p.color }}
-                      >
-                        {p.initials}
-                      </span>
-                    ))}
-                    {plan.participants.length > 4 && (
-                      <span className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-[#EFECE5] text-[9px] font-bold text-[#5A665F]">
-                        +{plan.participants.length - 4}
-                      </span>
-                    )}
-                  </div>
+                  <AdaptiveAvatarStack participants={plan.participants} />
                 </div>
               </button>
             )
