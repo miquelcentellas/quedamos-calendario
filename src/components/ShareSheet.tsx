@@ -3,6 +3,7 @@ import { Check, Copy, Download, MessageCircle, Smartphone, X } from 'lucide-reac
 import type { Plan } from '../types/plan'
 import { PLAN_TYPE_META } from '../types/plan'
 import { formatShortDate, getBestDays } from '../utils/dateUtils'
+import { buildPlanShareUrl } from '../utils/urlHash'
 
 interface ShareSheetProps {
   plan: Plan
@@ -18,7 +19,7 @@ export const ShareSheet: React.FC<ShareSheetProps> = ({
   onClose,
 }) => {
   const [copied, setCopied] = useState(false)
-  const shareUrl = `${window.location.origin}${window.location.pathname}#plan=${plan.slug}`
+  const shareUrl = buildPlanShareUrl(plan.groupId, plan.slug)
   const meta = PLAN_TYPE_META[plan.type]
   const best = getBestDays(plan, 1)[0]
 

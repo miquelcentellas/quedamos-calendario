@@ -2,11 +2,15 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Colección principal de planes de Quedamos (acceso sin login por enlace)
-    match /plans/{planId} {
-      allow read: if true;
+    // Superusuario (Admin) autenticado con Google en Firebase Auth
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'micentellas@gmail.com';
+    }
 
-      allow create, update: if request.resource.data.keys().hasAll([
+    function isValidPlan(data) {
+      return data.keys().hasAll([
           'id',
           'slug',
           'title',
@@ -18,17 +22,53 @@ service cloud.firestore {
           'createdAt',
           'createdBy'
         ])
-        && request.resource.data.id is string
-        && request.resource.data.title is string
-        && request.resource.data.title.size() > 0
-        && request.resource.data.title.size() <= 140
-        && request.resource.data.type in ['padel', 'cumple', 'espontaneo', 'custom']
-        && request.resource.data.participants is list
-        && request.resource.data.participants.size() <= 60
-        && request.resource.data.availability is map
-        && request.resource.data.rsvps is map;
+        && data.id is string
+        && data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 140
+        && data.type in ['padel', 'cumple', 'espontaneo', 'custom']
+        && data.participants is list
+        && data.participants.size() <= 60
+        && data.availability is map
+        && data.rsvps is map;
+    }
 
-      allow delete: if true;
+    // Grupos privados: nadie puede listar grupos ajenos; solo el Admin lista, crea, edita y borra grupos
+    match /groups/{groupId} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasAll(['id', 'name', 'emoji', 'color', 'inviteCode', 'createdAt', 'createdBy'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 60;
+      allow delete: if isAdmin();
+
+      // Planes dentro de un grupo privado (solo accesibles si conoces el groupId secreto)
+      match /plans/{planId} {
+        allow read: if true;
+        allow create, update: if isValidPlan(request.resource.data);
+        allow delete: if true;
+      }
+    }
+
+    // Códigos cortos de invitación (solo lectura puntual por código, nunca listado)
+    match /inviteCodes/{code} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Enlaces antiguos #plan=<slug> migrados al grupo inicial (solo lectura puntual por slug)
+    match /legacySlugs/{slug} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Colección raíz legacy `plans/` (solo accesible por Admin para la migración inicial a Faleja)
+    match /plans/{planId} {
+      allow read, write: if isAdmin();
     }
 
     // Bloquear cualquier otra colección no prevista

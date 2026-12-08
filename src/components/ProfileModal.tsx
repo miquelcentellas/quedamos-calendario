@@ -1,29 +1,58 @@
 import React, { useState } from 'react'
-import { Bell, Check, Cloud, CloudOff, User, X } from 'lucide-react'
-import type { Participant } from '../types/plan'
+import {
+  Bell,
+  Check,
+  Cloud,
+  CloudOff,
+  KeyRound,
+  LogOut,
+  Shield,
+  User,
+  X,
+} from 'lucide-react'
+import type { Group, Participant } from '../types/plan'
 import { isFirebaseConfigured } from '../services/firebase'
 import { isValidDisplayName } from '../services/planStore'
 
 interface ProfileModalProps {
   currentUser: Participant
   demoParticipants: Participant[]
+  groups: Group[]
+  isAdmin: boolean
+  adminEmail: string | null
   onUpdateName: (name: string) => Promise<void>
   onSwitchUser: (user: Participant) => void
   onResetDemoPlans: () => void
+  onAdminLogin: () => Promise<{ ok: boolean; error?: string }>
+  onAdminLogout: () => Promise<void>
+  onJoinGroupWithCode: (codeOrLink: string) => Promise<{ ok: boolean; error?: string }>
+  onLeaveGroup: (groupId: string) => void
   onClose: () => void
 }
 
 export const ProfileModal: React.FC<ProfileModalProps> = ({
   currentUser,
   demoParticipants,
+  groups,
+  isAdmin,
+  adminEmail,
   onUpdateName,
   onSwitchUser,
   onResetDemoPlans,
+  onAdminLogin,
+  onAdminLogout,
+  onJoinGroupWithCode,
+  onLeaveGroup,
   onClose,
 }) => {
   const [name, setName] = useState(currentUser.name)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [joinCode, setJoinCode] = useState('')
+  const [joining, setJoining] = useState(false)
+  const [joinFeedback, setJoinFeedback] = useState<{ ok: boolean; text: string } | null>(null)
+  const [adminBusy, setAdminBusy] = useState(false)
+  const [adminError, setAdminError] = useState<string | null>(null)
   const [notifStatus, setNotifStatus] = useState<string>(
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
   )
@@ -42,6 +71,52 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
       setSaveError('No se pudo actualizar tu nombre en la nube. Inténtalo de nuevo.')
     } finally {
       setSaving(false)
+    }
+  }
+
+  const handleJoinSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!joinCode.trim() || joining) return
+    setJoining(true)
+    setJoinFeedback(null)
+    try {
+      const res = await onJoinGroupWithCode(joinCode)
+      if (res.ok) {
+        setJoinCode('')
+        setJoinFeedback({ ok: true, text: '¡Te has unido al grupo!' })
+      } else {
+        setJoinFeedback({
+          ok: false,
+          text: res.error || 'No encontramos ningún grupo con ese código.',
+        })
+      }
+    } finally {
+      setJoining(false)
+    }
+  }
+
+  const handleAdminSignIn = async () => {
+    if (adminBusy) return
+    setAdminBusy(true)
+    setAdminError(null)
+    try {
+      const res = await onAdminLogin()
+      if (!res.ok && res.error) {
+        setAdminError(res.error)
+      }
+    } finally {
+      setAdminBusy(false)
+    }
+  }
+
+  const handleAdminSignOut = async () => {
+    if (adminBusy) return
+    setAdminBusy(true)
+    setAdminError(null)
+    try {
+      await onAdminLogout()
+    } finally {
+      setAdminBusy(false)
     }
   }
 
@@ -66,7 +141,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[460px] rounded-t-3xl bg-white p-5 pb-7 shadow-2xl animate-sheet-up space-y-5"
+        className="w-full max-w-[460px] max-h-[88vh] overflow-y-auto rounded-t-3xl bg-white p-5 pb-7 shadow-2xl animate-sheet-up space-y-5"
       >
         <div className="mx-auto h-1 w-10 rounded-full bg-[#E0D9CD]" />
         <div className="flex items-center justify-between">
@@ -105,10 +180,110 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               {saving ? 'Guardando...' : 'Guardar'}
             </button>
           </div>
-          {saveError && (
-            <p className="text-[11px] font-medium text-[#D95F43]">{saveError}</p>
-          )}
+          {saveError && <p className="text-[11px] font-medium text-[#D95F43]">{saveError}</p>}
         </form>
+
+        {/* Join another private group */}
+        <div className="rounded-2xl border border-[#E6DFD3] bg-[#FAF8F4] p-3.5 space-y-2.5">
+          <div className="flex items-center gap-2 text-xs font-bold text-[#1A211D]">
+            <KeyRound className="h-4 w-4 text-[#154734]" />
+            Unirme a otro grupo privado
+          </div>
+          <form onSubmit={handleJoinSubmit} className="flex gap-2">
+            <input
+              type="text"
+              value={joinCode}
+              onChange={(e) => setJoinCode(e.target.value)}
+              placeholder="Código o enlace del grupo"
+              className="flex-1 rounded-xl border border-[#E6DFD3] bg-white px-3 py-2 text-xs font-medium text-[#1A211D] outline-none focus:border-[#154734]"
+            />
+            <button
+              type="submit"
+              disabled={!joinCode.trim() || joining}
+              className="rounded-xl bg-[#154734] px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-45"
+            >
+              {joining ? '...' : 'Unirme'}
+            </button>
+          </form>
+          {joinFeedback && (
+            <p
+              className={`text-[11px] font-medium ${
+                joinFeedback.ok ? 'text-[#154734]' : 'text-[#D95F43]'
+              }`}
+            >
+              {joinFeedback.text}
+            </p>
+          )}
+
+          {!isAdmin && groups.length > 0 && (
+            <div className="pt-1.5 border-t border-[#EAE5DC] space-y-1.5">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#7B8780]">
+                Tus grupos en este dispositivo
+              </p>
+              <div className="space-y-1.5">
+                {groups.map((g) => (
+                  <div
+                    key={g.id}
+                    className="flex items-center justify-between rounded-xl bg-white px-3 py-2 border border-[#EAE5DC]"
+                  >
+                    <span className="text-xs font-semibold text-[#1A211D]">
+                      {g.emoji} {g.name}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onLeaveGroup(g.id)}
+                      className="text-[11px] font-semibold text-[#D95F43] hover:underline"
+                    >
+                      Salir
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Superuser (Admin) Section */}
+        {isFirebaseConfigured && (
+          <div className="rounded-2xl border border-[#E6DFD3] bg-[#FAF8F4] p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Shield className="h-4 w-4 text-[#9A630E]" />
+                <div>
+                  <p className="text-xs font-bold text-[#1A211D]">Modo administrador</p>
+                  <p className="text-[11px] text-[#5A665F]">
+                    {isAdmin
+                      ? `Sesión activa (${adminEmail})`
+                      : 'Solo para crear y gestionar grupos privados'}
+                  </p>
+                </div>
+              </div>
+              {isAdmin ? (
+                <button
+                  type="button"
+                  onClick={handleAdminSignOut}
+                  disabled={adminBusy}
+                  className="inline-flex items-center gap-1 rounded-xl border border-[#E6DFD3] bg-white px-3 py-1.5 text-xs font-semibold text-[#5A665F]"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  Salir
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleAdminSignIn}
+                  disabled={adminBusy}
+                  className="rounded-xl bg-[#154734] px-3 py-1.5 text-xs font-semibold text-white"
+                >
+                  {adminBusy ? '...' : 'Google'}
+                </button>
+              )}
+            </div>
+            {adminError && (
+              <p className="text-[11px] font-medium text-[#D95F43]">{adminError}</p>
+            )}
+          </div>
+        )}
 
         {/* Demo user switcher when testing locally */}
         {!isFirebaseConfigured && demoParticipants.length > 1 && (
@@ -186,8 +361,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             </div>
             <p className="mt-1 text-[11px] leading-relaxed text-[#5A665F]">
               {isFirebaseConfigured
-                ? 'Los cambios se sincronizan en tiempo real con todo el grupo.'
-                : 'Ahora mismo guardamos todo en este dispositivo para probar al instante. Añade tus claves en .env para activar tiempo real entre móviles.'}
+                ? 'Los cambios se sincronizan en tiempo real solo dentro de cada grupo privado.'
+                : 'Ahora mismo guardamos todo en este dispositivo para probar al instante.'}
             </p>
           </div>
           {!isFirebaseConfigured && (

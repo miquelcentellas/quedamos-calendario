@@ -12,8 +12,9 @@ import {
 import type { AvailabilityStatus, ConfirmedDate, Participant, Plan, PlanType, TimeSlot } from '../types/plan'
 import { addDays, toISODate } from '../utils/dateUtils'
 import { getFirebaseDb, isFirebaseConfigured } from './firebase'
+import { DEMO_GROUP_IDS } from './groupStore'
 
-const STORAGE_PLANS_KEY = 'quedamos_plans_v3'
+const STORAGE_PLANS_KEY = 'quedamos_plans_v4'
 const STORAGE_USER_KEY = 'quedamos_user_v1'
 
 const AVATAR_COLORS = [
@@ -107,6 +108,7 @@ function buildSeedPlans(currentUser: Participant): Plan[] {
 
   const padelPlan: Plan = {
     id: 'plan_padel_demo',
+    groupId: DEMO_GROUP_IDS.barcelona,
     slug: 'padel-esta-semana',
     title: 'Pádel 2v2 · Pista indoor',
     type: 'padel',
@@ -160,6 +162,7 @@ function buildSeedPlans(currentUser: Participant): Plan[] {
 
   const cumplePlan: Plan = {
     id: 'plan_cumple_demo',
+    groupId: DEMO_GROUP_IDS.faleja,
     slug: 'cumple-marta',
     title: 'Cena Cumple de Marta',
     type: 'cumple',
@@ -202,24 +205,21 @@ function buildSeedPlans(currentUser: Participant): Plan[] {
 
   const espontaneoPlan: Plan = {
     id: 'plan_espontaneo_demo',
-    slug: 'canas-tardeo',
-    title: 'Cañas y tardeo improvisado',
+    groupId: DEMO_GROUP_IDS.pareja,
+    slug: 'escapada-finde',
+    title: 'Escapada y cena especial',
     type: 'espontaneo',
-    description: '¿Quién se apunta a desconectar un rato al salir de trabajar esta semana?',
+    description: 'Buscamos hueco esta semana para desconectar juntos.',
     location: 'Por el centro',
-    targetPeople: 3,
+    targetPeople: 2,
     defaultSlot: 'afternoon',
     dateRange: { start: d(0), end: d(6) },
-    participants: [currentUser, pablo, javi],
+    participants: [currentUser, pablo],
     availability: {
       [pablo.id]: {
         [d(0)]: { status: 'yes', slot: 'afternoon' },
         [d(1)]: { status: 'yes', slot: 'afternoon' },
         [d(2)]: { status: 'maybe', slot: 'afternoon' },
-      },
-      [javi.id]: {
-        [d(1)]: { status: 'yes', slot: 'afternoon' },
-        [d(3)]: { status: 'yes', slot: 'afternoon' },
       },
       [currentUser.id]: {
         [d(1)]: { status: 'yes', slot: 'afternoon' },
@@ -232,7 +232,6 @@ function buildSeedPlans(currentUser: Participant): Plan[] {
     },
     rsvps: {
       [pablo.id]: 'going',
-      [javi.id]: 'going',
       [currentUser.id]: 'going',
     },
     createdAt: new Date().toISOString(),
@@ -287,43 +286,84 @@ function stripUndefined<T>(value: T): T {
   return value
 }
 
-export function subscribeToPlans(
+export function subscribeToGroupPlans(
+  groupIds: string[],
   currentUser: Participant,
   onChange: (plans: Plan[]) => void,
   onError?: (error: Error) => void
 ): Unsubscribe {
   const db = getFirebaseDb()
   if (isFirebaseConfigured && db) {
-    return onSnapshot(
-      collection(db, 'plans'),
-      (snapshot) => {
-        const remotePlans = snapshot.docs.map((d) => d.data() as Plan)
-        remotePlans.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-        onChange(remotePlans)
-      },
-      (err) => {
-        console.error('[Quedamos] Error al sincronizar con Firestore:', err)
-        onError?.(err)
+    if (groupIds.length === 0) {
+      onChange([])
+      return () => {}
+    }
+
+    const plansByGroup = new Map<string, Plan[]>()
+    const emit = () => {
+      const merged: Plan[] = []
+      for (const gid of groupIds) {
+        const list = plansByGroup.get(gid)
+        if (list) merged.push(...list)
       }
+      merged.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      onChange(merged)
+    }
+
+    const unsubs = groupIds.map((gid) =>
+      onSnapshot(
+        collection(db, 'groups', gid, 'plans'),
+        (snapshot) => {
+          const remotePlans = snapshot.docs.map((d) => ({
+            ...(d.data() as Plan),
+            groupId: gid,
+          }))
+          plansByGroup.set(gid, remotePlans)
+          emit()
+        },
+        (err) => {
+          console.error(`[Quedamos] Error al sincronizar planes del grupo ${gid}:`, err)
+          onError?.(err)
+        }
+      )
     )
+
+    return () => {
+      for (const u of unsubs) u()
+    }
   }
-  onChange(loadLocalPlans(currentUser))
+
+  const allLocal = loadLocalPlans(currentUser)
+  const allowed = new Set(groupIds)
+  onChange(groupIds.length > 0 ? allLocal.filter((p) => !p.groupId || allowed.has(p.groupId)) : allLocal)
   return () => {}
 }
 
-export async function refreshPlansFromServer(currentUser: Participant): Promise<Plan[]> {
+export async function refreshGroupPlansFromServer(
+  groupIds: string[],
+  currentUser: Participant
+): Promise<Plan[]> {
   const db = getFirebaseDb()
   if (isFirebaseConfigured && db) {
-    const plansCol = collection(db, 'plans')
-    let snapshot
-    try {
-      snapshot = await getDocsFromServer(plansCol)
-    } catch {
-      snapshot = await getDocs(plansCol)
-    }
-    const remotePlans = snapshot.docs.map((d) => d.data() as Plan)
-    remotePlans.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    return remotePlans
+    if (groupIds.length === 0) return []
+    const perGroup = await Promise.all(
+      groupIds.map(async (gid) => {
+        const plansCol = collection(db, 'groups', gid, 'plans')
+        let snapshot
+        try {
+          snapshot = await getDocsFromServer(plansCol)
+        } catch {
+          snapshot = await getDocs(plansCol)
+        }
+        return snapshot.docs.map((d) => ({
+          ...(d.data() as Plan),
+          groupId: gid,
+        }))
+      })
+    )
+    const merged = perGroup.flat()
+    merged.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    return merged
   }
   return loadLocalPlans(currentUser)
 }
@@ -336,18 +376,23 @@ export async function persistPlan(plan: Plan, allPlans: Plan[]): Promise<Plan[]>
 
   const db = getFirebaseDb()
   if (isFirebaseConfigured && db) {
-    await setDoc(doc(db, 'plans', cleanPlan.id), cleanPlan)
+    if (!cleanPlan.groupId) {
+      throw new Error('Todo plan debe pertenecer a un grupo antes de guardarse.')
+    }
+    await setDoc(doc(db, 'groups', cleanPlan.groupId, 'plans', cleanPlan.id), cleanPlan)
   } else {
     saveLocalPlans(next)
   }
   return next
 }
 
-export async function removePlan(planId: string, allPlans: Plan[]): Promise<Plan[]> {
-  const next = allPlans.filter((p) => p.id !== planId)
+export async function removePlan(plan: Plan, allPlans: Plan[]): Promise<Plan[]> {
+  const next = allPlans.filter((p) => p.id !== plan.id)
   const db = getFirebaseDb()
   if (isFirebaseConfigured && db) {
-    await deleteDoc(doc(db, 'plans', planId))
+    if (plan.groupId) {
+      await deleteDoc(doc(db, 'groups', plan.groupId, 'plans', plan.id))
+    }
   } else {
     saveLocalPlans(next)
   }
@@ -355,6 +400,7 @@ export async function removePlan(planId: string, allPlans: Plan[]): Promise<Plan
 }
 
 export function createNewPlanObject(params: {
+  groupId: string
   title: string
   type: PlanType
   description: string
@@ -377,6 +423,7 @@ export function createNewPlanObject(params: {
 
   return {
     id,
+    groupId: params.groupId,
     slug: `${slugBase || 'plan'}-${id.slice(-4)}`,
     title: params.title.trim(),
     type: params.type,
@@ -403,7 +450,7 @@ export async function syncParticipantProfile(
   allPlans: Plan[]
 ): Promise<Plan[]> {
   const cleanUser = stripUndefined(updatedUser)
-  const affectedPlanIds = new Set<string>()
+  const affectedPlans: Array<{ groupId: string; planId: string }> = []
 
   const nextPlans = allPlans.map((plan) => {
     const isInParticipants = plan.participants.some((p) => p.id === cleanUser.id)
@@ -414,7 +461,9 @@ export async function syncParticipantProfile(
 
     if (!isInParticipants && !hasActivity) return plan
 
-    affectedPlanIds.add(plan.id)
+    if (plan.groupId) {
+      affectedPlans.push({ groupId: plan.groupId, planId: plan.id })
+    }
     const participants = isInParticipants
       ? plan.participants.map((p) =>
           p.id === cleanUser.id
@@ -426,14 +475,14 @@ export async function syncParticipantProfile(
     return { ...plan, participants }
   })
 
-  if (affectedPlanIds.size === 0) return allPlans
+  if (affectedPlans.length === 0) return allPlans
 
   const db = getFirebaseDb()
   if (isFirebaseConfigured && db) {
     await Promise.all(
-      Array.from(affectedPlanIds).map((planId) =>
+      affectedPlans.map(({ groupId, planId }) =>
         runTransaction(db, async (tx) => {
-          const ref = doc(db, 'plans', planId)
+          const ref = doc(db, 'groups', groupId, 'plans', planId)
           const snap = await tx.get(ref)
           if (!snap.exists()) return
           const remotePlan = snap.data() as Plan
