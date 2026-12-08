@@ -9,27 +9,22 @@ Este archivo resume todas las decisiones tomadas y el estado actual del proyecto
 
 ## 2. Decisiones ya confirmadas por el usuario
 - **Stack**: React (Vite + TypeScript) + Tailwind CSS v4 + **Firebase** (Firestore en tiempo real + Hosting HTTPS + Push con FCM).
-- **Acceso**: Sin fricción por enlace (solo nombre/apodo), con registro opcional en el futuro para guardar grupos.
-- **UX de disponibilidad**:
-  - Pantalla inicial con lista de planes activos.
-  - Al abrir un plan, se muestra por defecto el **Mapa de calor grupal** (leyenda: Quizá / Pocos / Casi todos / ¡Completo!). Al tocar un día se abre el desglose de quién puede y botón para fijar fecha.
-  - Pestaña **Pintar mis días** para marcar tocando o deslizando (**Puedo / Quizá / No / Borrar**) + selector de franja horaria.
-  - Ranking automático de mejores días, confirmación de fecha definitiva, **RSVP** (*Voy seguro / Al final no puedo*) y exportación a **Apple Calendar (`.ics`)** y **Google Calendar**.
-  - Botón **Editar** en cada plan (nombre, tipo, fechas, franja, mínimo de personas, lugar, descripción) y **confirmación de borrado** para evitar eliminaciones accidentales.
+- **Acceso y grupos privados**:
+  - **Sin fricción para miembros**: acceso por enlace secreto (`#g=<groupId>` o `#g=<groupId>&plan=<slug>`) o código corto (`FALEJA-XXXX`), solo con nombre/apodo obligatorio al entrar (`WelcomeNameModal`).
+  - **Aislamiento total entre grupos**: los planes viven en subcolecciones `groups/{groupId}/plans/{planId}` y nadie puede listar grupos ajenos (`allow list: if isAdmin()`).
+  - **Superusuario (Admin)**: solo `micentellas@gmail.com` autenticado con Google (Firebase Auth) puede crear, editar, borrar y listar todos los grupos. Al iniciar sesión por primera vez migra automáticamente los planes legacy al grupo inicial **Faleja** manteniendo compatibilidad con enlaces antiguos `#plan=<slug>` vía `legacySlugs/{slug}`.
+- **Navegación y UX**:
+  - Menú superior justo debajo de la barra principal: **`Agenda general | Planes`** (arranca en **Agenda general** por defecto).
+  - **Agenda general (`src/components/GlobalAgenda.tsx`)**: calendario mensual unificado con fechas fijadas (sólido), Top #1 más probables (punteado), filtro por grupo (`Todos` + tus grupos) y detector de choques (2+ planes el mismo día).
+  - **Planes (`src/components/PlanList.tsx`)**: siempre muestra un grupo concreto activo (sin `Todos`), tarjetas ordenadas cronológicamente, avatares adaptativos y botón `+ Nuevo plan` exclusivo para el grupo activo.
+  - Al abrir un plan: **Sugerencias del grupo** (scroll seguro en móvil), **Seleccionar mis días**, **Top 5 mejores días** (con `No: ...` en rojo), fijar fecha, RSVP, exportación `.ics`/Google Calendar, edición, gestión de participantes y Pull-to-Refresh + auto-actualización PWA (`version.json` + `sw.js`).
 
 ## 3. Estado actual del código
-Todo el MVP visual y funcional ya está construido y compilando limpiamente (`npm run build`):
-- `src/App.tsx`: navegación lista/detalle, deep-link `#plan=<slug>`, crear/editar/borrar seguro, compartir e instalar PWA.
-- `src/components/AvailabilityCalendar.tsx`: mapa de calor + pintor táctil por arrastre + bottom-sheet de detalle diario.
-- `src/components/BestDaysPanel.tsx`: ranking de mejores días, fijar fecha, RSVP y exportación `.ics`/Google Calendar.
-- `src/components/CreatePlanSheet.tsx`: creación y edición de planes con plantillas.
-- `src/components/ShareSheet.tsx`: copiar enlace, compartir por WhatsApp e instrucciones/botón PWA.
-- `src/components/ProfileModal.tsx`: nombre/apodo, simulador de usuarios en modo local, notificaciones y botón de restaurar demo.
-- `src/services/firebase.ts` y `src/services/planStore.ts`: capa dual que funciona en local (`localStorage`) y se conecta automáticamente a Firestore (con caché offline persistente, limpieza de campos `undefined` e IDs únicos por dispositivo) en cuanto se configuran las variables `VITE_FIREBASE_*` en `.env`.
-- `public/manifest.webmanifest`, `public/sw.js`, `public/app-icon.jpg`: configuración PWA lista (Service Worker limitado al mismo origen para no interferir con los streams de Firestore).
-- `firebase.json`, `firestore.rules`, `.env.example` y `.github/workflows/firebase-hosting.yml`: despliegue automático HTTPS en Firebase Hosting al hacer push a `main` y reglas de validación para la colección `plans`.
+- `src/services/firebase.ts`, `src/services/groupStore.ts`, `src/services/planStore.ts`: Firestore offline persistente, Firebase Auth (Google) para Admin, gestión de grupos privados, migración automática a `Faleja` y planes en `groups/{groupId}/plans/{planId}`.
+- `src/components/GlobalAgenda.tsx`, `src/components/GroupGate.tsx`, `src/components/GroupFormSheet.tsx`, `src/components/GroupInviteSheet.tsx`, `src/components/PlanList.tsx`: Agenda general unificada, pantalla privada de acceso por código/enlace y administración de grupos.
+- `firestore.rules`, `firebase.json`, `.github/workflows/firebase-hosting.yml`: reglas de aislamiento por grupo y despliegue automático HTTPS en Firebase Hosting.
 
-## 4. Siguientes pasos inmediatos
-1. **Conectar Firebase**: crear el proyecto gratuito en Firebase Console (Firestore Database + App Web), copiar `.env.example` a `.env` para pruebas locales y pegar las reglas de `firestore.rules` en Firestore.
-2. **Activar el despliegue automático HTTPS**: configurar los secrets `VITE_FIREBASE_*` y `FIREBASE_SERVICE_ACCOUNT` en GitHub → Settings → Secrets and variables → Actions para que cada `git push` a `main` publique automáticamente en `https://<tu-proyecto>.web.app`.
-3. **Siguientes iteraciones**: notificaciones push reales (FCM), grupos recurrentes y mejoras de UX según pruebas reales en móvil.
+## 4. Siguientes pasos
+1. Activar **Google Sign-In** en Firebase Authentication y publicar las nuevas [`firestore.rules`](firestore.rules) en Firebase Console.
+2. Hacer merge del PR de grupos privados + Agenda general, iniciar sesión como Admin (`micentellas@gmail.com`) para migrar automáticamente los planes actuales a **Faleja** y crear los nuevos grupos (**Pareja**, **Barcelona**, etc.).
+3. Siguientes iteraciones: notificaciones push reales (FCM) por grupo y mejoras según uso real.

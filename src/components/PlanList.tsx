@@ -1,13 +1,30 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { CalendarCheck2, ChevronRight, MapPin, Plus, Sparkles, Users } from 'lucide-react'
-import type { Participant, Plan } from '../types/plan'
+import {
+  CalendarCheck2,
+  ChevronRight,
+  Link2,
+  Lock,
+  MapPin,
+  Pencil,
+  Plus,
+  Sparkles,
+  Users,
+} from 'lucide-react'
+import type { Group, Participant, Plan } from '../types/plan'
 import { PLAN_TYPE_META } from '../types/plan'
 import { formatShortDate, getBestDays, sortPlansChronologically } from '../utils/dateUtils'
 
 interface PlanListProps {
+  groups: Group[]
+  activeGroup: Group | null
   plans: Plan[]
+  isAdmin: boolean
+  onSelectGroup: (groupId: string) => void
   onOpenPlan: (planId: string) => void
   onCreateClick: () => void
+  onCreateGroupClick: () => void
+  onEditGroupClick: (group: Group) => void
+  onInviteGroupClick: (group: Group) => void
 }
 
 const AVATAR_SIZE = 24
@@ -80,11 +97,25 @@ const AdaptiveAvatarStack: React.FC<{ participants: Participant[] }> = ({ partic
   )
 }
 
-export const PlanList: React.FC<PlanListProps> = ({ plans, onOpenPlan, onCreateClick }) => {
-  const sortedPlans = useMemo(() => sortPlansChronologically(plans), [plans])
+export const PlanList: React.FC<PlanListProps> = ({
+  groups,
+  activeGroup,
+  plans,
+  isAdmin,
+  onSelectGroup,
+  onOpenPlan,
+  onCreateClick,
+  onCreateGroupClick,
+  onEditGroupClick,
+  onInviteGroupClick,
+}) => {
+  const groupPlans = useMemo(() => {
+    if (!activeGroup) return []
+    return sortPlansChronologically(plans.filter((p) => p.groupId === activeGroup.id))
+  }, [plans, activeGroup])
 
   return (
-    <div className="space-y-4 pb-24">
+    <div className="space-y-3.5 pb-24">
       <div className="flex items-end justify-between px-1">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-[#154734]">
@@ -94,25 +125,128 @@ export const PlanList: React.FC<PlanListProps> = ({ plans, onOpenPlan, onCreateC
             ¿Cuándo quedamos?
           </h1>
         </div>
-        <button
-          id="new-plan-header-btn"
-          type="button"
-          onClick={onCreateClick}
-          className="inline-flex items-center gap-1 rounded-2xl bg-[#154734] px-3.5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#0F3627] active:scale-95 transition-transform"
-        >
-          <Plus className="h-4 w-4" />
-          Nuevo plan
-        </button>
+        {activeGroup && (
+          <button
+            id="new-plan-header-btn"
+            type="button"
+            onClick={onCreateClick}
+            className="inline-flex items-center gap-1 rounded-2xl bg-[#154734] px-3.5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#0F3627] active:scale-95 transition-transform"
+          >
+            <Plus className="h-4 w-4" />
+            Nuevo plan
+          </button>
+        )}
       </div>
 
-      {sortedPlans.length === 0 ? (
+      {/* Group selector chips (always a specific group active in Planes, no "Todos" chip) */}
+      {(groups.length > 1 || isAdmin) && (
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          {groups.map((g) => {
+            const active = activeGroup?.id === g.id
+            return (
+              <button
+                key={g.id}
+                type="button"
+                onClick={() => onSelectGroup(g.id)}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all ${
+                  active
+                    ? 'bg-[#154734] text-white shadow-sm'
+                    : 'border border-[#E6DFD3] bg-white text-[#1A211D]'
+                }`}
+              >
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ backgroundColor: active ? '#FFFFFF' : g.color }}
+                />
+                <span>{g.emoji}</span>
+                {g.name}
+              </button>
+            )
+          })}
+          {isAdmin && (
+            <button
+              id="create-group-chip-btn"
+              type="button"
+              onClick={onCreateGroupClick}
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-dashed border-[#154734] bg-[#E3F5EC]/60 px-3 py-1.5 text-xs font-bold text-[#154734]"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Grupo
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Active group banner */}
+      {activeGroup ? (
+        <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#E6DFD3] bg-white px-3.5 py-2.5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-base"
+              style={{ backgroundColor: `${activeGroup.color}1A` }}
+            >
+              {activeGroup.emoji}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-xs font-bold text-[#1A211D]">{activeGroup.name}</p>
+              <p className="inline-flex items-center gap-1 text-[11px] text-[#7B8780]">
+                <Lock className="h-2.5 w-2.5" />
+                Grupo privado · {groupPlans.length}{' '}
+                {groupPlans.length === 1 ? 'plan' : 'planes'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => onInviteGroupClick(activeGroup)}
+              className="inline-flex items-center gap-1 rounded-xl bg-[#E3F5EC] px-2.5 py-1.5 text-xs font-bold text-[#154734]"
+            >
+              <Link2 className="h-3.5 w-3.5" />
+              Invitar
+            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => onEditGroupClick(activeGroup)}
+                title={`Editar grupo ${activeGroup.name}`}
+                className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] text-[#5A665F] hover:text-[#154734]"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
         <div className="rounded-3xl border border-[#E6DFD3] bg-white p-8 text-center space-y-3">
-          <div className="text-3xl">📅</div>
+          <div className="text-3xl">👥</div>
           <h2 className="font-display text-base font-bold text-[#1A211D]">
-            Crea tu primer plan en 15 segundos
+            Crea tu primer grupo privado
           </h2>
           <p className="text-xs text-[#5A665F]">
-            Elige pádel, cumpleaños o una quedada espontánea y comparte el enlace por WhatsApp.
+            Crea grupos separados (Pareja, Faleja, Barcelona...) para que cada grupo solo vea sus propios planes.
+          </p>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={onCreateGroupClick}
+              className="rounded-2xl bg-[#154734] px-5 py-3 text-xs font-semibold text-white"
+            >
+              + Crear primer grupo
+            </button>
+          )}
+        </div>
+      )}
+
+      {activeGroup && groupPlans.length === 0 ? (
+        <div className="rounded-3xl border border-[#E6DFD3] bg-white p-8 text-center space-y-3">
+          <div className="text-3xl">{activeGroup.emoji}</div>
+          <h2 className="font-display text-base font-bold text-[#1A211D]">
+            Crea el primer plan en «{activeGroup.name}»
+          </h2>
+          <p className="text-xs text-[#5A665F]">
+            Elige pádel, cumpleaños o una quedada espontánea y compártela con este grupo.
           </p>
           <button
             type="button"
@@ -122,9 +256,9 @@ export const PlanList: React.FC<PlanListProps> = ({ plans, onOpenPlan, onCreateC
             Crear primer plan
           </button>
         </div>
-      ) : (
+      ) : activeGroup ? (
         <div className="space-y-3">
-          {sortedPlans.map((plan) => {
+          {groupPlans.map((plan) => {
             const meta = PLAN_TYPE_META[plan.type]
             const best = getBestDays(plan, 1)[0]
 
@@ -196,7 +330,7 @@ export const PlanList: React.FC<PlanListProps> = ({ plans, onOpenPlan, onCreateC
             )
           })}
         </div>
-      )}
+      ) : null}
     </div>
   )
 }

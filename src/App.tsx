@@ -8,13 +8,44 @@ import {
   Plus,
   RefreshCw,
   Share2,
+  Shield,
   Trash2,
   UserMinus,
   Users,
   X,
 } from 'lucide-react'
-import type { AvailabilityStatus, ConfirmedDate, Participant, Plan, TimeSlot } from './types/plan'
+import type { User as FirebaseUser } from 'firebase/auth'
+import type {
+  AvailabilityStatus,
+  ConfirmedDate,
+  Group,
+  Participant,
+  Plan,
+  TimeSlot,
+} from './types/plan'
 import { PLAN_TYPE_META } from './types/plan'
+import {
+  ADMIN_EMAIL,
+  isFirebaseConfigured,
+  signInAdminWithGoogle,
+  signOutAdmin,
+  subscribeToAdminAuth,
+} from './services/firebase'
+import {
+  addSavedGroupId,
+  createGroup,
+  deleteGroup,
+  fetchGroupById,
+  loadActiveGroupId,
+  loadSavedGroupIds,
+  migrateLegacyPlansToFaleja,
+  removeSavedGroupId,
+  resolveInviteInput,
+  resolveLegacyPlanSlug,
+  saveActiveGroupId,
+  subscribeToMyGroups,
+  updateGroup,
+} from './services/groupStore'
 import {
   createNewPlanObject,
   getInitials,
@@ -22,19 +53,24 @@ import {
   needsUserOnboarding,
   persistPlan,
   pickColorForName,
-  refreshPlansFromServer,
+  refreshGroupPlansFromServer,
   removeParticipantFromPlan,
   removePlan,
   resetLocalDemoPlans,
   saveCurrentUser,
   setPlanConfirmedDate,
-  subscribeToPlans,
+  subscribeToGroupPlans,
   syncParticipantProfile,
   updateParticipantVote,
   updatePlanRsvp,
 } from './services/planStore'
 import { checkForAppUpdate } from './utils/appUpdate'
+import { parseUrlHash } from './utils/urlHash'
+import { GlobalAgenda } from './components/GlobalAgenda'
 import { PlanList } from './components/PlanList'
+import { GroupGate } from './components/GroupGate'
+import { GroupFormSheet } from './components/GroupFormSheet'
+import { GroupInviteSheet } from './components/GroupInviteSheet'
 import { AvailabilityCalendar } from './components/AvailabilityCalendar'
 import { BestDaysPanel } from './components/BestDaysPanel'
 import { CreatePlanSheet, type PlanFormValues } from './components/CreatePlanSheet'
@@ -47,10 +83,23 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
 }
 
+type HomeTab = 'agenda' | 'plans'
+
 export function App() {
   const [currentUser, setCurrentUser] = useState<Participant>(() => loadCurrentUser())
+  const [adminUser, setAdminUser] = useState<FirebaseUser | null>(null)
+  const [isFirebaseAdmin, setIsFirebaseAdmin] = useState(false)
+  const [authReady, setAuthReady] = useState(!isFirebaseConfigured)
+
+  const [savedGroupIds, setSavedGroupIds] = useState<string[]>(() => loadSavedGroupIds())
+  const [groups, setGroups] = useState<Group[]>([])
+  const [groupsLoaded, setGroupsLoaded] = useState(!isFirebaseConfigured)
+  const [activeGroupId, setActiveGroupId] = useState<string | null>(() => loadActiveGroupId())
+
+  const [homeTab, setHomeTab] = useState<HomeTab>('agenda')
   const [plans, setPlans] = useState<Plan[]>([])
   const [activePlanId, setActivePlanId] = useState<string | null>(null)
+
   const [showCreate, setShowCreate] = useState(false)
   const [showEdit, setShowEdit] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
@@ -58,23 +107,158 @@ export function App() {
   const [showProfile, setShowProfile] = useState(false)
   const [showParticipants, setShowParticipants] = useState(false)
   const [confirmRemoveParticipantId, setConfirmRemoveParticipantId] = useState<string | null>(null)
+
+  const [showCreateGroup, setShowCreateGroup] = useState(false)
+  const [editingGroup, setEditingGroup] = useState<Group | null>(null)
+  const [invitingGroup, setInvitingGroup] = useState<Group | null>(null)
+
   const [pendingConfirmDate, setPendingConfirmDate] = useState<string | null>(null)
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   const [syncError, setSyncError] = useState<string | null>(null)
+  const [noticeBanner, setNoticeBanner] = useState<string | null>(null)
 
-  // Subscribe to local or Firebase plans
+  const pendingPlanSlugRef = useRef<string | null>(null)
+  const migrationAttemptedRef = useRef(false)
+
+  // In local offline demo mode (no Firebase env), treat the developer as Admin so all UI can be tested
+  const isAdmin = isFirebaseConfigured ? isFirebaseAdmin : true
+
+  // 1. Subscribe to Admin Google Auth
   useEffect(() => {
-    const unsubscribe = subscribeToPlans(
+    const unsubscribe = subscribeToAdminAuth((user, admin) => {
+      setAdminUser(user)
+      setIsFirebaseAdmin(admin)
+      setAuthReady(true)
+    })
+    return () => unsubscribe()
+  }, [])
+
+  // 2. One-time automatic migration of legacy root `plans/` into `Faleja` when Admin logs in
+  useEffect(() => {
+    if (!isFirebaseConfigured || !isFirebaseAdmin || migrationAttemptedRef.current) return
+    migrationAttemptedRef.current = true
+    void migrateLegacyPlansToFaleja(adminUser?.email || ADMIN_EMAIL)
+      .then((res) => {
+        if (res.migratedCount > 0 && res.group) {
+          setActiveGroupId(res.group.id)
+          saveActiveGroupId(res.group.id)
+          setNoticeBanner(
+            `Migrados ${res.migratedCount} ${
+              res.migratedCount === 1 ? 'plan anterior' : 'planes anteriores'
+            } al grupo privado «${res.group.name}».`
+          )
+        }
+      })
+      .catch((err) => {
+        console.error('[Quedamos] Error en migración inicial a Faleja:', err)
+      })
+  }, [isFirebaseAdmin, adminUser?.email])
+
+  // 3. Resolve URL hash deep-links (#g=..., #g=...&plan=..., or legacy #plan=...)
+  useEffect(() => {
+    const processHash = async () => {
+      const { groupId, planSlug } = parseUrlHash(window.location.hash)
+      if (!groupId && !planSlug) return
+
+      if (groupId) {
+        const found = await fetchGroupById(groupId)
+        if (found) {
+          const nextIds = addSavedGroupId(found.id)
+          setSavedGroupIds(nextIds)
+          setActiveGroupId(found.id)
+          saveActiveGroupId(found.id)
+          if (planSlug) {
+            pendingPlanSlugRef.current = planSlug
+          }
+        }
+        return
+      }
+
+      if (planSlug) {
+        // Backwards compatibility for old WhatsApp links (#plan=<slug>)
+        pendingPlanSlugRef.current = planSlug
+        const resolved = await resolveLegacyPlanSlug(planSlug)
+        if (resolved) {
+          const nextIds = addSavedGroupId(resolved.groupId)
+          setSavedGroupIds(nextIds)
+          setActiveGroupId(resolved.groupId)
+          saveActiveGroupId(resolved.groupId)
+          try {
+            window.history.replaceState(
+              null,
+              '',
+              `#g=${encodeURIComponent(resolved.groupId)}&plan=${encodeURIComponent(planSlug)}`
+            )
+          } catch {
+            // ignore in sandboxed iframe
+          }
+        }
+      }
+    }
+
+    void processHash()
+    const onHashChange = () => {
+      void processHash()
+    }
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [])
+
+  // 4. Subscribe to the user's private groups (or all groups for Admin)
+  const savedGroupIdsKey = savedGroupIds.join(',')
+  useEffect(() => {
+    if (!authReady) return
+    const ids = savedGroupIdsKey ? savedGroupIdsKey.split(',') : []
+    const unsubscribe = subscribeToMyGroups(
+      isAdmin,
+      ids,
+      (loadedGroups) => {
+        setSyncError(null)
+        setGroups(loadedGroups)
+        setGroupsLoaded(true)
+      },
+      () => {
+        setGroupsLoaded(true)
+        setSyncError(
+          'No se pudieron cargar tus grupos. Comprueba tu conexión o las reglas de Firestore.'
+        )
+      }
+    )
+    return () => unsubscribe()
+  }, [authReady, isAdmin, savedGroupIdsKey])
+
+  // Keep activeGroupId pointing to a valid group
+  const activeGroup = useMemo(() => {
+    if (groups.length === 0) return null
+    return groups.find((g) => g.id === activeGroupId) || groups[0]
+  }, [groups, activeGroupId])
+
+  const visibleGroupIds = useMemo(() => groups.map((g) => g.id), [groups])
+  const visibleGroupIdsKey = visibleGroupIds.join(',')
+
+  // 5. Subscribe to plans only within the user's visible groups
+  useEffect(() => {
+    if (!groupsLoaded) return
+    const ids = visibleGroupIdsKey ? visibleGroupIdsKey.split(',') : []
+    const unsubscribe = subscribeToGroupPlans(
+      ids,
       currentUser,
       (loaded) => {
         setSyncError(null)
         setPlans(loaded)
-        // Open plan from URL hash if present (#plan=slug)
-        const hash = window.location.hash
-        if (hash.startsWith('#plan=')) {
-          const slug = hash.replace('#plan=', '')
-          const match = loaded.find((p) => p.slug === slug)
-          if (match) setActivePlanId(match.id)
+
+        const wantedSlug =
+          pendingPlanSlugRef.current || parseUrlHash(window.location.hash).planSlug
+        if (wantedSlug) {
+          const match = loaded.find((p) => p.slug === wantedSlug)
+          if (match) {
+            setActivePlanId(match.id)
+            if (match.groupId) {
+              setActiveGroupId(match.groupId)
+              saveActiveGroupId(match.groupId)
+            }
+            pendingPlanSlugRef.current = null
+          }
         }
       },
       () => {
@@ -84,7 +268,7 @@ export function App() {
       }
     )
     return () => unsubscribe()
-  }, [currentUser.id])
+  }, [groupsLoaded, visibleGroupIdsKey, currentUser.id])
 
   // Listen for native PWA install prompt
   useEffect(() => {
@@ -101,12 +285,29 @@ export function App() {
     [plans, activePlanId]
   )
 
+  const activePlanGroup = useMemo(() => {
+    if (!activePlan?.groupId) return null
+    return groups.find((g) => g.id === activePlan.groupId) || null
+  }, [activePlan, groups])
+
+  const handleSelectGroup = (groupId: string) => {
+    setActiveGroupId(groupId)
+    saveActiveGroupId(groupId)
+  }
+
   const handleOpenPlan = (planId: string) => {
     setActivePlanId(planId)
     const found = plans.find((p) => p.id === planId)
     if (found) {
+      if (found.groupId) {
+        setActiveGroupId(found.groupId)
+        saveActiveGroupId(found.groupId)
+      }
       try {
-        window.history.replaceState(null, '', `#plan=${found.slug}`)
+        const nextHash = found.groupId
+          ? `#g=${encodeURIComponent(found.groupId)}&plan=${encodeURIComponent(found.slug)}`
+          : `#plan=${encodeURIComponent(found.slug)}`
+        window.history.replaceState(null, '', nextHash)
       } catch {
         // ignore in sandboxed iframe
       }
@@ -119,6 +320,7 @@ export function App() {
     setShowEdit(false)
     setShowParticipants(false)
     setConfirmRemoveParticipantId(null)
+    pendingPlanSlugRef.current = null
     try {
       window.history.replaceState(null, '', window.location.pathname)
     } catch {
@@ -127,7 +329,12 @@ export function App() {
   }
 
   const handleCreatePlan = async (data: PlanFormValues) => {
-    const newPlan = createNewPlanObject({ ...data, creator: currentUser })
+    if (!activeGroup) return
+    const newPlan = createNewPlanObject({
+      ...data,
+      groupId: activeGroup.id,
+      creator: currentUser,
+    })
     const next = await persistPlan(newPlan, plans)
     setPlans(next)
     setShowCreate(false)
@@ -182,7 +389,7 @@ export function App() {
 
   const handleDeletePlan = async () => {
     if (!activePlan) return
-    const next = await removePlan(activePlan.id, plans)
+    const next = await removePlan(activePlan, plans)
     setPlans(next)
     setShowDeleteConfirm(false)
     handleBackHome()
@@ -222,6 +429,95 @@ export function App() {
     setCurrentUser(user)
   }
 
+  const handleJoinGroupWithCode = async (
+    codeOrLink: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    try {
+      const found = await resolveInviteInput(codeOrLink)
+      if (!found) {
+        return {
+          ok: false,
+          error: 'No encontramos ningún grupo con ese código o enlace. Revísalo e inténtalo de nuevo.',
+        }
+      }
+      const nextIds = addSavedGroupId(found.id)
+      setSavedGroupIds(nextIds)
+      setActiveGroupId(found.id)
+      saveActiveGroupId(found.id)
+      return { ok: true }
+    } catch {
+      return {
+        ok: false,
+        error: 'Error al comprobar el código. Revisa tu conexión a internet.',
+      }
+    }
+  }
+
+  const handleLeaveGroup = (groupId: string) => {
+    const nextIds = removeSavedGroupId(groupId)
+    setSavedGroupIds(nextIds)
+    if (activeGroupId === groupId) {
+      const fallback = nextIds[0] || null
+      setActiveGroupId(fallback)
+      saveActiveGroupId(fallback)
+    }
+    if (activePlan?.groupId === groupId) {
+      handleBackHome()
+    }
+  }
+
+  const handleCreateGroupSubmit = async (values: {
+    name: string
+    emoji: string
+    color: string
+  }) => {
+    const created = await createGroup({
+      ...values,
+      createdBy: adminUser?.email || ADMIN_EMAIL || currentUser.id,
+    })
+    if (!isFirebaseConfigured) {
+      setGroups((prev) => [...prev, created])
+    }
+    setActiveGroupId(created.id)
+    saveActiveGroupId(created.id)
+    setShowCreateGroup(false)
+    setInvitingGroup(created)
+  }
+
+  const handleEditGroupSubmit = async (values: {
+    name: string
+    emoji: string
+    color: string
+  }) => {
+    if (!editingGroup) return
+    const updated = await updateGroup(editingGroup, values)
+    if (!isFirebaseConfigured) {
+      setGroups((prev) => prev.map((g) => (g.id === updated.id ? updated : g)))
+    }
+    setEditingGroup(null)
+  }
+
+  const handleDeleteGroupSubmit = async (group: Group) => {
+    await deleteGroup(group)
+    if (!isFirebaseConfigured) {
+      setGroups((prev) => prev.filter((g) => g.id !== group.id))
+      setPlans((prev) => prev.filter((p) => p.groupId !== group.id))
+    }
+    if (activeGroupId === group.id) {
+      setActiveGroupId(null)
+      saveActiveGroupId(null)
+    }
+    if (activePlan?.groupId === group.id) {
+      handleBackHome()
+    }
+    setEditingGroup(null)
+  }
+
+  const handleAdminLogout = async () => {
+    await signOutAdmin()
+    setShowProfile(false)
+  }
+
   const handleInstallPwa = async () => {
     if (!installPrompt) return
     await installPrompt.prompt()
@@ -240,6 +536,10 @@ export function App() {
     return Array.from(map.values())
   }, [plans, currentUser])
 
+  const hasWorkspaceAccess = groups.length > 0 || isAdmin
+  const shouldShowOnboarding = hasWorkspaceAccess && needsUserOnboarding(currentUser)
+
+  // Pull-to-Refresh state & gesture handlers
   const [pullDistance, setPullDistance] = useState(0)
   const [pullStatus, setPullStatus] = useState<'idle' | 'pulling' | 'refreshing' | 'done'>('idle')
   const pullStartYRef = useRef<number | null>(null)
@@ -255,7 +555,10 @@ export function App() {
     showShare ||
     showProfile ||
     showParticipants ||
-    needsUserOnboarding(currentUser)
+    showCreateGroup ||
+    Boolean(editingGroup) ||
+    Boolean(invitingGroup) ||
+    shouldShowOnboarding
 
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     if (pullStatus === 'refreshing' || isAnyModalOpen) return
@@ -305,7 +608,7 @@ export function App() {
     setPullDistance(52)
     try {
       const [freshPlans] = await Promise.all([
-        refreshPlansFromServer(currentUser),
+        refreshGroupPlansFromServer(visibleGroupIds, currentUser),
         checkForAppUpdate(),
       ])
       setSyncError(null)
@@ -373,7 +676,9 @@ export function App() {
             <>
               <ArrowDown
                 className="h-3.5 w-3.5 transition-transform duration-150"
-                style={{ transform: `rotate(${Math.min(180, (pullDistance / PULL_THRESHOLD) * 180)}deg)` }}
+                style={{
+                  transform: `rotate(${Math.min(180, (pullDistance / PULL_THRESHOLD) * 180)}deg)`,
+                }}
               />
               Desliza para actualizar
             </>
@@ -391,7 +696,7 @@ export function App() {
             className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-[#1A211D] border border-[#E6DFD3]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Planes
+            Volver
           </button>
         ) : (
           <div className="flex items-center gap-2">
@@ -402,12 +707,28 @@ export function App() {
               <span className="font-display text-sm font-extrabold text-[#1A211D] block leading-none">
                 Quedamos
               </span>
-              <span className="text-[10px] font-medium text-[#7B8780]">Calendario 2.0</span>
+              <span className="text-[10px] font-medium text-[#7B8780]">
+                {groups.length === 1
+                  ? `${groups[0].emoji} ${groups[0].name}`
+                  : groups.length > 1
+                    ? `${groups.length} grupos privados`
+                    : 'Calendario 2.0'}
+              </span>
             </div>
           </div>
         )}
 
         <div className="flex items-center gap-2">
+          {!activePlan && isAdmin && isFirebaseConfigured && (
+            <span
+              title="Modo Superusuario activo"
+              className="inline-flex items-center gap-1 rounded-full border border-[#F2D59B] bg-[#FDF3DF] px-2 py-1 text-[10px] font-bold text-[#9A630E]"
+            >
+              <Shield className="h-3 w-3" />
+              Admin
+            </span>
+          )}
+
           {activePlan && (
             <button
               id="open-share-btn"
@@ -438,34 +759,118 @@ export function App() {
         </div>
       </header>
 
+      {/* Top Section Switcher right below main header: Agenda general first, Planes second */}
+      {!activePlan && hasWorkspaceAccess && (
+        <div className="border-b border-[#EAE5DC] bg-[#FAF8F4] px-4 py-2.5">
+          <div className="grid grid-cols-2 rounded-2xl bg-[#EFECE5] p-1">
+            <button
+              id="top-tab-agenda"
+              type="button"
+              onClick={() => setHomeTab('agenda')}
+              className={`flex items-center justify-center rounded-xl py-2 text-xs font-semibold transition-all ${
+                homeTab === 'agenda'
+                  ? 'bg-white text-[#154734] shadow-sm'
+                  : 'text-[#5A665F] hover:text-[#1A211D]'
+              }`}
+            >
+              Agenda general
+            </button>
+            <button
+              id="top-tab-plans"
+              type="button"
+              onClick={() => setHomeTab('plans')}
+              className={`flex items-center justify-center rounded-xl py-2 text-xs font-semibold transition-all ${
+                homeTab === 'plans'
+                  ? 'bg-white text-[#154734] shadow-sm'
+                  : 'text-[#5A665F] hover:text-[#1A211D]'
+              }`}
+            >
+              Planes
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Main Content */}
-      <main className="flex-1 px-4 pt-4">
+      <main className="flex flex-1 flex-col px-4 pt-4">
         {syncError && (
           <div className="mb-3 rounded-2xl border border-[#F3C9BE] bg-[#FBEAE6] px-3.5 py-2.5 text-xs font-medium text-[#A83B22]">
             {syncError}
           </div>
         )}
-        {!activePlan ? (
-          <PlanList
-            plans={plans}
-            onOpenPlan={handleOpenPlan}
-            onCreateClick={() => setShowCreate(true)}
+
+        {noticeBanner && (
+          <div className="mb-3 flex items-center justify-between gap-2 rounded-2xl border border-[#BFE6D3] bg-[#E3F5EC] px-3.5 py-2.5 text-xs font-medium text-[#154734]">
+            <span>{noticeBanner}</span>
+            <button
+              type="button"
+              onClick={() => setNoticeBanner(null)}
+              className="shrink-0 font-bold"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
+        {!authReady || !groupsLoaded ? (
+          <div className="flex flex-1 items-center justify-center py-16 text-xs font-medium text-[#7B8780]">
+            Cargando tus grupos...
+          </div>
+        ) : !hasWorkspaceAccess ? (
+          <GroupGate
+            onJoinWithCode={handleJoinGroupWithCode}
+            onAdminLogin={signInAdminWithGoogle}
+            isFirebaseConfigured={isFirebaseConfigured}
           />
+        ) : !activePlan ? (
+          homeTab === 'agenda' ? (
+            <GlobalAgenda
+              groups={groups}
+              plans={plans}
+              isAdmin={isAdmin}
+              onOpenPlan={handleOpenPlan}
+              onCreateGroupClick={() => setShowCreateGroup(true)}
+            />
+          ) : (
+            <PlanList
+              groups={groups}
+              activeGroup={activeGroup}
+              plans={plans}
+              isAdmin={isAdmin}
+              onSelectGroup={handleSelectGroup}
+              onOpenPlan={handleOpenPlan}
+              onCreateClick={() => setShowCreate(true)}
+              onCreateGroupClick={() => setShowCreateGroup(true)}
+              onEditGroupClick={(g) => setEditingGroup(g)}
+              onInviteGroupClick={(g) => setInvitingGroup(g)}
+            />
+          )
         ) : (
           <div className="space-y-4 pb-16">
             {/* Plan Hero Card */}
             <div className="rounded-3xl border border-[#E6DFD3] bg-white p-4">
               <div className="flex items-start justify-between gap-2">
-                <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                    PLAN_TYPE_META[activePlan.type].badgeBg
-                  } ${PLAN_TYPE_META[activePlan.type].badgeText}`}
-                >
-                  <span>{PLAN_TYPE_META[activePlan.type].emoji}</span>
-                  {PLAN_TYPE_META[activePlan.type].label}
-                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {activePlanGroup && (
+                    <span
+                      className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold text-white"
+                      style={{ backgroundColor: activePlanGroup.color }}
+                    >
+                      <span>{activePlanGroup.emoji}</span>
+                      {activePlanGroup.name}
+                    </span>
+                  )}
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                      PLAN_TYPE_META[activePlan.type].badgeBg
+                    } ${PLAN_TYPE_META[activePlan.type].badgeText}`}
+                  >
+                    <span>{PLAN_TYPE_META[activePlan.type].emoji}</span>
+                    {PLAN_TYPE_META[activePlan.type].label}
+                  </span>
+                </div>
 
-                <div className="flex items-center gap-1">
+                <div className="flex shrink-0 items-center gap-1">
                   <button
                     id="edit-plan-btn"
                     type="button"
@@ -544,13 +949,13 @@ export function App() {
         )}
       </main>
 
-      {/* Floating Action Button on Home */}
-      {!activePlan && (
+      {/* Floating Action Button ONLY in Planes tab when a specific group is active */}
+      {!activePlan && hasWorkspaceAccess && homeTab === 'plans' && activeGroup && (
         <div className="pointer-events-none fixed bottom-5 left-0 right-0 z-20 mx-auto flex max-w-[460px] justify-end px-4">
           <button
             type="button"
             onClick={() => setShowCreate(true)}
-            aria-label="Crear nuevo plan"
+            aria-label={`Crear nuevo plan en ${activeGroup.name}`}
             className="pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#154734] text-white shadow-[0_10px_25px_rgba(21,71,52,0.35)] hover:bg-[#0F3627] active:scale-95 transition-transform"
           >
             <Plus className="h-6 w-6" />
@@ -559,7 +964,7 @@ export function App() {
       )}
 
       {/* Sheets & Modals */}
-      {showCreate && (
+      {showCreate && activeGroup && (
         <CreatePlanSheet onClose={() => setShowCreate(false)} onSubmit={handleCreatePlan} />
       )}
 
@@ -569,6 +974,26 @@ export function App() {
           onClose={() => setShowEdit(false)}
           onSubmit={handleEditPlan}
         />
+      )}
+
+      {showCreateGroup && isAdmin && (
+        <GroupFormSheet
+          onClose={() => setShowCreateGroup(false)}
+          onSubmit={handleCreateGroupSubmit}
+        />
+      )}
+
+      {editingGroup && isAdmin && (
+        <GroupFormSheet
+          initialGroup={editingGroup}
+          onClose={() => setEditingGroup(null)}
+          onSubmit={handleEditGroupSubmit}
+          onDelete={handleDeleteGroupSubmit}
+        />
+      )}
+
+      {invitingGroup && (
+        <GroupInviteSheet group={invitingGroup} onClose={() => setInvitingGroup(null)} />
       )}
 
       {/* Safe Delete Confirmation Sheet */}
@@ -735,18 +1160,25 @@ export function App() {
         </div>
       )}
 
-      {showProfile && !needsUserOnboarding(currentUser) && (
+      {showProfile && !shouldShowOnboarding && (
         <ProfileModal
           currentUser={currentUser}
           demoParticipants={allKnownParticipants}
+          groups={groups}
+          isAdmin={isAdmin}
+          adminEmail={adminUser?.email || null}
           onUpdateName={handleUpdateName}
           onSwitchUser={handleSwitchUser}
           onResetDemoPlans={handleResetDemoPlans}
+          onAdminLogin={signInAdminWithGoogle}
+          onAdminLogout={handleAdminLogout}
+          onJoinGroupWithCode={handleJoinGroupWithCode}
+          onLeaveGroup={handleLeaveGroup}
           onClose={() => setShowProfile(false)}
         />
       )}
 
-      {needsUserOnboarding(currentUser) && (
+      {shouldShowOnboarding && (
         <WelcomeNameModal
           planTitle={activePlan?.title}
           existingNames={

@@ -25,8 +25,28 @@ export interface ConfirmedDate {
   note?: string
 }
 
+export interface Group {
+  id: string
+  name: string
+  emoji: string
+  color: string
+  inviteCode: string
+  createdAt: string
+  createdBy: string
+}
+
+export const GROUP_COLOR_OPTIONS = [
+  { label: 'Verde bosque', value: '#154734' },
+  { label: 'Coral', value: '#D95F43' },
+  { label: 'Azul océano', value: '#2E6F95' },
+  { label: 'Ámbar', value: '#B87D1E' },
+  { label: 'Ciruela', value: '#6E4C7A' },
+  { label: 'Turquesa', value: '#2D7D6D' },
+] as const
+
 export interface Plan {
   id: string
+  groupId?: string
   slug: string
   title: string
   type: PlanType
